@@ -137,10 +137,13 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.
 - **Task lists**: click or press Space on a checkbox to check or uncheck it in the document's Neovim buffer.
   Linked documents are loaded into a buffer without changing the current window. Save in Neovim to write the change to disk.
+  A click from an older snapshot is rejected instead of editing a task that moved.
 - **Links**: Markdown headings show a link icon on hover or keyboard focus. Clicking it adds `#anchor` to the URL
   and scrolls to the heading. Relative Markdown links (also in raw HTML) open in the page; other local files open
   in a new browser tab and images show inline; `http`, `https` and `mailto` go to `vim.ui.open`.
   `/path` is relative to the root, as on GitHub. Links outside the root are marked.
+  Background edits to the same Neovim buffer don't interrupt a linked preview. Switching buffers in follow mode
+  or opening `:MarkdownBrowser` again returns to the editor's document.
 - **Actions badges**: clicking a badge opens its workflow in GitHub unless the Markdown already links it elsewhere.
   If a badge image fails to load, the preview can render its status via `gh` for the checked-out GitHub repository.
   Sign in with `gh auth login --hostname HOST` for private repos. Reopen the preview to refresh badge statuses.
@@ -158,7 +161,7 @@ waits. Resolved links open the target in the page (with the heading as anchor), 
 **ambiguous** ones open a small list of candidates.
 
 ```lua
----@param links { dest: string, anchor?: string }[]  -- "Note taking", "projects/x/t04", "../a"
+---@param links { dest: string }[]                   -- "Note taking", "projects/x/t04", "../a"
 ---@param ctx { from?: string, root: string }        -- absolute path of the document (nil if unnamed), its root
 ---@param done fun(results: table[])                 -- same order as links; call once, from any context
 resolve = function(links, ctx, done)
@@ -172,9 +175,9 @@ resolve = function(links, ctx, done)
 end
 ```
 
-The plugin calls `resolve` once per batch of unresolved destinations and never twice at once for the same
-destination. Answers are cached per document directory and destination until a `BufWritePost` under that root
-(the page is told to ask again), except `missing` and error answers, which stand for 5 s. A resolver that errors or
+The browser handles heading fragments; the resolver only finds the destination file. The plugin batches unresolved
+destinations and caches an answer by root, source file, and destination until a `BufWritePost` under that root
+(the page is told to ask again). Missing and error answers expire after 5 s. A resolver that errors or
 takes more than 2 s leaves its links pending with the error in a tooltip. Paths a resolver returns may be opened
 from the page even outside the root.
 
@@ -234,15 +237,15 @@ Every path starts with `/TOKEN/`.
 |---|---|
 | `GET /` | the page |
 | `GET /assets/*` | vendored JS and CSS, from memory |
-| `GET /api/events` | event stream: `doc {path, text, root, title_hint}`, `cursor {line}`, `follow {on}`, `forget {}` (resolver answers are stale), `close {}` (the preview stopped); a new stream first gets the current `follow`, `doc` and `cursor` |
-| `GET /api/file?path=ABS` | text of a Markdown file under the root, from its buffer when loaded |
+| `GET /api/events` | event stream: `doc {id, revision, path, text, root, title_hint}`, `cursor {line}`, `follow {on}`, `activate {}` (show the editor document), `forget {}` (resolver answers are stale), `close {}` (the preview stopped); a new stream first gets the current `follow`, `doc` and `cursor` |
+| `GET /api/file?path=ABS` | Markdown text, from its buffer when loaded, with an `X-Markdown-Revision` snapshot header |
 | `POST /api/resolve` | `{from, links}` → results in the resolver contract's shape |
 | `POST /api/follow` | `{on}` |
 | `POST /api/theme` | `{theme}` (`dark`, `light`, or `auto`) → save the preview theme |
 | `POST /api/outline` | `{layout, open}` (`landscape` or `portrait`, boolean) → save outline visibility |
 | `POST /api/badge` | `{url, branch?, event?}` → workflow status for a badge in the checked-out GitHub repository |
 | `POST /api/copy` | `{text}` → Neovim's `+` register |
-| `POST /api/task` | `{path, line, source, checked}` → verify the source line and edit its task marker in Neovim |
+| `POST /api/task` | `{path, revision, line, source, checked}` → verify the snapshot and source line, edit the marker in Neovim, and return `{ok, revision, text}`; stale snapshots return 409 |
 | `POST /api/open` | `{url}` → `vim.ui.open` |
 | `POST /api/edit` | `{path}` → `:edit` in the current window |
 | `GET /files/REL` | a file under the root, after a real-path check |
@@ -259,6 +262,16 @@ nvim --headless -u NONE -l tests/run.lua resolve  # those whose name contains "r
 They cover request parsing (partial reads, bodies), token and Host rejection, real-path escapes, resolver
 batching, dedupe, cache expiry and timeout, opener expansion, the Rex presets and their fallback, handles, the
 reuse rule, and the plugin wired to a real server and event stream.
+
+The browser regression uses real Neovim and Chromium to exercise navigation races and checkbox edits.
+Playwright is only a development dependency; it isn't needed to run the plugin:
+
+```sh
+pw=$(mktemp -d)
+npm install --prefix "$pw" playwright
+"$pw/node_modules/.bin/playwright" install chromium --only-shell
+NODE_PATH="$pw/node_modules" node --test tests/browser_spec.cjs
+```
 
 Vendored assets live in `assets/vendor/` with name, version and sha256 in `assets/vendor/VERSIONS`. To change a
 version, edit the pins in `scripts/vendor.sh` and run it (needs `npm`); it downloads the tarballs, copies the

@@ -6,6 +6,12 @@ local eq = T.eq
 
 local function path(srv, p) return "/" .. srv.token .. "/" .. p end
 
+local function task(srv, doc, line, source, checked)
+  return T.request(srv, "POST", path(srv, "api/task"), { body = vim.json.encode({
+    path = doc.path, revision = doc.revision, line = line, source = source, checked = checked,
+  }) })
+end
+
 ---Run `fn(env)` with a fresh plugin, a temp project (with .git) and an opener that records its calls.
 local function plugin(opts, fn)
   mb.stop()
@@ -45,7 +51,8 @@ T.test("open: starts the server, publishes the buffer, opens the page once", fun
     assert(st.server.url:match("^http://127%.0%.0%.1:%d+/%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x/$"))
     local s = T.stream(st.server)
     T.wait(function() return s.last("doc") ~= nil end)
-    eq(s.last("doc"), { path = env.dir .. "/sub/c.md", text = "# C\n", root = env.dir, title_hint = "c" })
+    local doc = s.last("doc")
+    eq({ doc.path, doc.text, doc.root, doc.title_hint }, { env.dir .. "/sub/c.md", "# C\n", env.dir, "c" })
     eq(s.last("follow"), { on = true })
     vim.cmd("MarkdownBrowser")
     eq(#env.opened, 1, "the second preview reuses the page")
@@ -82,7 +89,8 @@ T.test("open: an unnamed buffer is previewed from the working directory", functi
     vim.cmd("MarkdownBrowser")
     local s = T.stream(mb._state().server)
     T.wait(function() return s.last("doc") ~= nil end)
-    eq(s.last("doc"), { path = "", text = "# scratch\ntext\n", root = vim.uv.cwd(), title_hint = "untitled" })
+    local doc = s.last("doc")
+    eq({ doc.path, doc.text, doc.root, doc.title_hint }, { "", "# scratch\ntext\n", vim.uv.cwd(), "untitled" })
     eq(env.opened[1].ctx.path, nil)
     s.close()
   end)
@@ -271,7 +279,7 @@ T.test("resolve: the default resolver, and a user resolver whose paths become re
     eq(#asked, 0, "an unknown source cannot reach the resolver")
     r = T.request(srv, "POST", path(srv, "api/resolve"), { body = vim.json.encode({ from = env.dir .. "/a.md", links = { { dest = "Secret", anchor = "h" } } }) })
     eq(vim.json.decode(r.body), { { path = outside, title = "The secret" } })
-    eq(asked[1].links, { { dest = "Secret", anchor = "h" } })
+    eq(asked[1].links, { { dest = "Secret" } }, "only the browser handles heading fragments")
     eq(asked[1].ctx, { from = env.dir .. "/a.md", root = env.dir })
     eq(T.request(srv, "GET", file).body, "SECRET", "a path the resolver returned may be read")
   end)
@@ -312,6 +320,75 @@ T.test("files: the unsaved buffer is served, the root follows the shown document
     eq(file(env.dir .. "/b.md").body, "# B\n", "not loaded: from disk")
     eq(T.request(srv, "GET", path(srv, "files/a.md")).body, "# A\n\nfirst\n", "/files is the disk")
     eq(T.request(srv, "GET", path(srv, "files/..%2f")).status ~= 200, true)
+  end)
+end)
+
+T.test("task: moving identical tasks invalidates a stale line", function()
+  plugin(nil, function(env)
+    vim.cmd.edit(env.dir .. "/a.md")
+    local item = "- [ ] Same item"
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { item, item })
+    mb.open()
+    local srv = mb._state().server
+    local s = T.stream(srv)
+    T.wait(function() return s.last("doc") ~= nil end)
+    local original = s.last("doc")
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, {})
+    eq(task(srv, original, 1, item, true).status, 409)
+    eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { item })
+    s.close()
+  end)
+end)
+
+T.test("task: switching between unnamed buffers rejects the old snapshot", function()
+  plugin(nil, function()
+    local item = "- [ ] Same item"
+    vim.cmd.enew()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { item })
+    mb.open()
+    local srv = mb._state().server
+    local s = T.stream(srv)
+    T.wait(function() return s.last("doc") ~= nil end)
+    local original = s.last("doc")
+    vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(true, false))
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { item })
+    mb.open()
+    eq(task(srv, original, 1, item, true).status, 409)
+    eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { item })
+    s.close()
+  end)
+end)
+
+T.test("task: linked CRLF file needs its latest revision and is never written", function()
+  plugin(nil, function(env)
+    vim.cmd.edit(env.dir .. "/a.md")
+    local linked, item = env.dir .. "/b.md", "- [ ] Task"
+    T.write(linked, "# B\r\n\r\n" .. item .. "\r\n")
+    local current = vim.api.nvim_get_current_buf()
+    mb.open()
+    local srv = mb._state().server
+    local function snapshot()
+      local r = T.request(srv, "GET", path(srv, "api/file?path=" .. T.encode(linked)))
+      return { path = linked, revision = assert(r.head:match("X%-Markdown%-Revision: ([^\r\n]+)")) }
+    end
+    local older = snapshot()
+    local disk = "# B changed\r\n\r\n" .. item .. "\r\n"
+    T.write(linked, disk)
+    eq(task(srv, older, 3, item, true).status, 409)
+    local doc = snapshot()
+    local first = task(srv, doc, 3, item, true)
+    eq(first.status, 200)
+    first = vim.json.decode(first.body)
+    eq(first.text, "# B changed\n\n- [x] Task\n")
+    doc.revision = first.revision
+    local second = task(srv, doc, 3, "- [x] Task", false)
+    eq(second.status, 200)
+    eq(vim.json.decode(second.body).text, "# B changed\n\n- [ ] Task\n")
+    eq(vim.api.nvim_get_current_buf(), current)
+    local f = assert(io.open(linked, "rb"))
+    local bytes = f:read("*a")
+    f:close()
+    eq(bytes, disk)
   end)
 end)
 

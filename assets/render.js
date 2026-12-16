@@ -131,14 +131,13 @@
     return true;
   });
 
-  md.renderer.rules.wikilink = (tokens, idx, _o, env) => {
+  md.renderer.rules.wikilink = (tokens, idx) => {
     const tok = tokens[idx];
     const { dest, anchor } = tok.meta;
     const hash = slugify(anchor);
     const label = esc(tok.content);
     if (!dest) return `<a class="wikilink" href="#${esc(hash)}">${label}</a>`;
-    if (!env.wikilinks.some((l) => l.dest === dest)) env.wikilinks.push({ dest, ...(anchor && { anchor }) });
-    return `<a class="wikilink pending" href="#${esc(hash)}" data-dest="${esc(dest)}" data-hash="${esc(hash)}"${anchor ? ` data-anchor="${esc(anchor)}"` : ''}>${label}</a>`;
+    return `<a class="wikilink pending" href="#${esc(hash)}" data-dest="${esc(dest)}" data-hash="${esc(hash)}">${label}</a>`;
   };
 
   // Diagrams are drawn by the page (mermaid in an iframe); here they are only marked.
@@ -189,7 +188,7 @@
       } catch { /* Leave unparseable front matter available in the dialog. */ }
       text = '\n'.repeat(fm[0].split('\n').length - 1) + text.slice(fm[0].length);
     }
-    const env = { outline: [], wikilinks: [], title: String(meta?.title || '') };
+    const env = { outline: [], title: String(meta?.title || '') };
     const html = md.render(text, env);
 
     const title = String(env.title || env.h1 || titleHint);

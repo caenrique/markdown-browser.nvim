@@ -49,9 +49,15 @@ local function buffer_text(buf)
   return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
 end
 
+local function buffer_revision(buf)
+  return ("buf:%d:%d"):format(buf, vim.api.nvim_buf_get_changedtick(buf))
+end
+
 local function doc_of(buf)
   local path = path_of(buf)
   return {
+    id = buf,
+    revision = buffer_revision(buf),
     path = path,
     text = buffer_text(buf),
     root = root_of(path),
@@ -69,6 +75,7 @@ local function publish_doc(buf)
   S.buf, S.path, S.root = buf, doc.path, doc.root
   S.root_real = uv.fs_realpath(doc.root) or doc.root
   S.server:publish("doc", doc)
+  return doc
 end
 
 local function publish_cursor()
@@ -97,16 +104,24 @@ local function loaded_buffer(real)
   end
 end
 
-local function task_buffer(s, path)
+local function task_buffer(s, path, revision)
   if path == s.path then return s.buf end
+  if path == "" then return nil, 409 end
   local lower = path:lower()
-  if path:sub(1, 1) ~= "/" or not (lower:match("%.md$") or lower:match("%.markdown$")) then return nil end
+  if path:sub(1, 1) ~= "/" or not (lower:match("%.md$") or lower:match("%.markdown$")) then return nil, 403 end
   local real = uv.fs_realpath(path)
-  if not real or not allowed(s, real) then return nil end
-  local stat = uv.fs_stat(real)
-  if not stat or stat.type ~= "file" then return nil end
-  local buf = loaded_buffer(real) or vim.fn.bufadd(real)
-  if pcall(vim.fn.bufload, buf) and vim.api.nvim_buf_is_loaded(buf) then return buf end
+  if not real or not allowed(s, real) then return nil, 403 end
+  local buf = loaded_buffer(real)
+  if buf then return buf end
+  if revision ~= server.file_revision(uv.fs_stat(real)) then return nil, 409 end
+  buf = vim.fn.bufadd(real)
+  -- FileType can fire with this buffer temporarily current during bufload().
+  s.loading_task = true
+  local loaded = pcall(vim.fn.bufload, buf)
+  s.loading_task = nil
+  if not loaded or not vim.api.nvim_buf_is_loaded(buf) then return nil, 403 end
+  if vim.bo[buf].modified or revision ~= server.file_revision(uv.fs_stat(real)) then return nil, 409 end
+  return buf, nil, true
 end
 
 local function task_column(line)
@@ -160,7 +175,7 @@ local function new_app(template)
     buffer_text = function(real, cb)
       vim.schedule(function()
         local buf = loaded_buffer(real)
-        cb(buf and buffer_text(buf) or nil)
+        if buf then cb(buffer_text(buf), buffer_revision(buf)) else cb(nil) end
       end)
     end,
     resolve = function(from, links, cb)
@@ -225,15 +240,19 @@ local function new_app(template)
       local s = S
       vim.schedule(function()
         if not s or S ~= s then return end
-        local buf = task_buffer(s, request.path)
+        local stale = "task changed in Neovim; refresh the preview"
+        local buf, status, from_disk = task_buffer(s, request.path, request.revision)
+        if status == 409 then return cb(409, stale) end
+        if S ~= s then return end -- loading a file runs autocmds
         if not buf or not vim.api.nvim_buf_is_loaded(buf)
           or vim.bo[buf].buftype ~= "" or not vim.bo[buf].modifiable or vim.bo[buf].readonly then
           return cb(403, "document is not editable")
         end
+        if not from_disk and request.revision ~= buffer_revision(buf) then return cb(409, stale) end
         local row = request.line - 1
         local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
         local col = line == request.source and task_column(line)
-        if not col then return cb(409, "task changed in Neovim; refresh the preview") end
+        if not col then return cb(409, stale) end
         local mark = line:sub(col + 1, col + 1)
         if (mark ~= " ") ~= request.checked then
           local replacement = request.checked and "x" or " "
@@ -242,11 +261,11 @@ local function new_app(template)
           end
         end
         if buf == s.buf then
-          publish_doc(buf)
-          cb(200)
+          local doc = publish_doc(buf)
+          cb(200, doc.text, doc.revision)
         else
           vim.bo[buf].buflisted = true
-          cb(200, buffer_text(buf))
+          cb(200, buffer_text(buf), buffer_revision(buf))
         end
       end)
     end,
@@ -326,7 +345,7 @@ local function on_cursor(ev)
 end
 
 local function on_enter(ev)
-  if S and S.follow and ev.buf == vim.api.nvim_get_current_buf() and is_followed(ev.buf) then
+  if S and S.follow and not S.loading_task and ev.buf == vim.api.nvim_get_current_buf() and is_followed(ev.buf) then
     publish_doc(ev.buf)
     publish_cursor()
   end
@@ -397,6 +416,7 @@ function M.open()
   if not start() then return end
   local buf = vim.api.nvim_get_current_buf()
   publish_doc(buf)
+  S.server:publish("activate", {})
   publish_cursor()
   ensure_page(buf)
 end
@@ -427,6 +447,7 @@ function M.follow(on)
   if on then
     local buf = vim.api.nvim_get_current_buf()
     publish_doc(is_followed(buf) and buf or S.buf or buf)
+    S.server:publish("activate", {})
     publish_cursor()
   end
 end

@@ -71,6 +71,13 @@ function M.parse(buf)
   }
 end
 
+function M.file_revision(st)
+  if not st or st.type ~= "file" then return nil end
+  return ("file:%s:%s:%s:%s:%s:%s:%s"):format(
+    st.dev, st.ino, st.size, st.mtime.sec, st.mtime.nsec, st.ctime.sec, st.ctime.nsec
+  )
+end
+
 local function read_file(path, cb)
   uv.fs_open(path, "r", 438, function(err, fd)
     if err then return cb(err) end
@@ -81,7 +88,7 @@ local function read_file(path, cb)
       end
       uv.fs_read(fd, st.size, 0, function(rerr, data)
         uv.fs_close(fd)
-        cb(rerr, data)
+        cb(rerr, data, st)
       end)
     end)
   end)
@@ -94,13 +101,13 @@ Server.__index = Server
 ---@field page fun(): string
 ---@field root fun(): string?                        real path of the shown document's root
 ---@field allowed fun(real: string): boolean         under the root, or returned by a resolver
----@field buffer_text fun(real: string, cb: fun(text: string?))
+---@field buffer_text fun(real: string, cb: fun(text: string?, revision: string?))
 ---@field resolve fun(from: string, links: table[], cb: fun(results: table[]?))
 ---@field follow fun(on: boolean)
 ---@field theme fun(mode: string, cb: fun(ok: boolean)): boolean
 ---@field outline fun(layout: string, open: boolean, cb: fun(ok: boolean)): boolean
 ---@field badge fun(request: { url: string, branch: string?, event: string? }, cb: fun(status: string?))
----@field task fun(request: { path: string, line: integer, source: string, checked: boolean }, cb: fun(status: integer, text: string?))
+---@field task fun(request: { path: string, line: integer, source: string, checked: boolean, revision: string }, cb: fun(status: integer, text: string?, revision: string?))
 ---@field copy fun(text: string)
 ---@field open fun(url: string)
 ---@field edit fun(real: string, cb: fun(ok: boolean))
@@ -232,8 +239,9 @@ function API.resolve(self, client, body)
   if type(body.from) ~= "string" or body.from:find("\0", 1, true) or type(body.links) ~= "table" or #body.links > 1000 then
     return false
   end
-  for _, l in ipairs(body.links) do
+  for i, l in ipairs(body.links) do
     if type(l) ~= "table" or type(l.dest) ~= "string" or #l.dest > 2000 or l.dest:find("\0", 1, true) then return false end
+    body.links[i] = { dest = l.dest }
   end
   self.app.resolve(body.from, body.links, function(results)
     if results then self:json(client, 200, results) else self:reply(client, 403, "unknown source document") end
@@ -281,9 +289,10 @@ end
 function API.task(self, client, body)
   if type(body.path) ~= "string" or body.path:find("\0", 1, true)
     or type(body.line) ~= "number" or body.line < 1 or body.line > 2147483647 or body.line % 1 ~= 0
-    or type(body.source) ~= "string" or type(body.checked) ~= "boolean" then return false end
-  self.app.task(body, function(status, text)
-    if status == 200 then self:json(client, status, { ok = true, text = text })
+    or type(body.source) ~= "string" or type(body.checked) ~= "boolean"
+    or type(body.revision) ~= "string" or #body.revision > 160 then return false end
+  self.app.task(body, function(status, text, revision)
+    if status == 200 then self:json(client, status, { ok = true, text = text, revision = revision })
     else self:reply(client, status, text) end
   end)
   return true
@@ -350,11 +359,11 @@ function Server:dispatch(client, req)
     -- The loaded buffer wins over the disk: it may hold unsaved text.
     return self:check(want, function(real, status)
       if not real then return self:reply(client, status, status == 403 and "outside the root" or "not found") end
-      self.app.buffer_text(real, function(text)
-        if text then return self:reply(client, 200, text) end
-        read_file(real, function(err, data)
+      self.app.buffer_text(real, function(text, revision)
+        if text then return self:reply(client, 200, text, nil, { ["X-Markdown-Revision"] = revision }) end
+        read_file(real, function(err, data, st)
           if err then return self:reply(client, 404, "not found") end
-          self:reply(client, 200, data)
+          self:reply(client, 200, data, nil, { ["X-Markdown-Revision"] = M.file_revision(st) })
         end)
       end)
     end)
@@ -367,11 +376,10 @@ function Server:dispatch(client, req)
   self:reply(client, 404, "not found")
 end
 
----@param event "doc"|"cursor"|"follow"|"forget"|"close"
+---@param event "doc"|"cursor"|"follow"|"activate"|"forget"|"close"
 function Server:publish(event, data)
   local frame = ("event: %s\ndata: %s\n\n"):format(event, vim.json.encode(data))
-  -- A reconnecting page gets the latest of each; `forget` and `close` are not state.
-  if event ~= "forget" and event ~= "close" then self.last[event] = frame end
+  if event == "doc" or event == "cursor" or event == "follow" then self.last[event] = frame end
   for client in pairs(self.streams) do client:write(frame) end
 end
 

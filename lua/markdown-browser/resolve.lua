@@ -1,5 +1,5 @@
 -- Wikilink resolution around a user function: one call per batch of unknown destinations, never
--- two for the same destination at once, answers cached per document directory, a timeout.
+-- two for the same source and destination at once, cached answers, a timeout.
 local uv = vim.uv
 
 local M = {}
@@ -127,7 +127,6 @@ end
 ---Answer `links` in order. `ctx` is `{ from?, root }`; `cb(results)` is called once.
 ---An answer is a resolver result, or `{ error = string }` for a resolver that failed or timed out.
 function Resolver:ask(ctx, links, cb)
-  local dir = ctx.from and vim.fs.dirname(ctx.from) or ctx.root
   local results, left, batch = {}, #links, {}
   if left == 0 then return cb(results) end
   local function settle(i, r)
@@ -136,7 +135,7 @@ function Resolver:ask(ctx, links, cb)
     if left == 0 then cb(results) end
   end
   for i, link in ipairs(links) do
-    local key = ctx.root .. "\0" .. dir .. "\0" .. link.dest
+    local key = ctx.root .. "\0" .. (ctx.from or "") .. "\0" .. link.dest
     local hit = self:lookup(ctx.root, key)
     if hit then
       settle(i, hit)

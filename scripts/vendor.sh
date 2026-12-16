@@ -14,6 +14,7 @@ sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 
 # package version files-inside-package
 PINS="markdown-it 15.1.0 dist/browser/markdown-it.umd.min.js
 markdown-it-footnote 4.0.0 dist/markdown-it-footnote.min.js
+markdown-it-emoji 3.1.0 dist/markdown-it-emoji.min.js
 js-yaml 5.6.0 dist/browser/js-yaml.umd.min.js
 mermaid 12.4.1 dist/mermaid.min.js
 @highlightjs/cdn-assets 11.11.1 highlight.min.js languages/scala.min.js"

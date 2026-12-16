@@ -1,0 +1,128 @@
+const assert = require('node:assert/strict');
+const { execFile, spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { mkdtemp, readFile, realpath, rm, writeFile } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { createInterface } = require('node:readline');
+const { test } = require('node:test');
+const { promisify } = require('node:util');
+const { chromium } = require('playwright');
+
+const exec = promisify(execFile);
+const quote = JSON.stringify;
+
+test('linked navigation honors the latest intent and task edits stay in Neovim', { timeout: 15_000 }, async (t) => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'mb-')));
+  const editor = join(dir, 'editor.md'), other = join(dir, 'other.md');
+  const fast = join(dir, 'fast.md'), slow = join(dir, 'slow.md');
+  const links = '\n\n[Slow](slow.md) · [Fast](fast.md) · [[next#Choice|Wiki target]]\n';
+  const fastText = '# Fast\n\n- [ ] Task\n\n[Slow](slow.md)\n\n## Choice\n';
+  await Promise.all([
+    writeFile(editor, '# Editor' + links), writeFile(other, '# Other' + links),
+    writeFile(fast, fastText), writeFile(slow, '# Slow\n\n## Choice\n'),
+  ]);
+  const sock = join(dir, 'nvim.sock');
+  const nvim = spawn('nvim', ['--headless', '-u', 'NONE', '-i', 'NONE', '--listen', sock,
+    '--cmd', `lua vim.opt.rtp:prepend(${quote(join(__dirname, '..'))})`, '--cmd', 'filetype on',
+    editor, '-c', `lua local mb = require('markdown-browser'); mb.setup({
+      open = function(url) io.stdout:write(url .. '\\n'); io.stdout:flush() end,
+      resolve = function(_, ctx, done) done({{path = ctx.from == ${quote(editor)} and ${quote(fast)} or ${quote(slow)}}}) end,
+    }); mb.open()`.replaceAll('\n', ' ')], { cwd: dir, env: { ...process.env, XDG_STATE_HOME: join(dir, 'state') }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const exited = once(nvim, 'exit');
+  let browser;
+  t.after(async () => {
+    try { await browser?.close(); } finally {
+      await exec('nvim', ['--server', sock, '--remote-send', '<Cmd>qa!<CR>']).catch(() => nvim.kill());
+      await exited;
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  const lines = createInterface({ input: nvim.stdout });
+  const [url] = await once(lines, 'line', { signal: AbortSignal.timeout(5000) });
+  assert.match(url, /^http:\/\/127\.0\.0\.1:/);
+  browser = await chromium.launch();
+  const page = await browser.newPage();
+  page.setDefaultTimeout(4000);
+  const link = (name) => page.getByRole('link', { name, exact: true });
+  const heading = (name) => page.locator('.document-title h1').filter({ hasText: new RegExp(`^${name}$`) });
+  const lua = async (expr) => (await exec('nvim', ['--server', sock, '--remote-expr', `luaeval(${quote(expr)})`])).stdout.trim();
+  const isSlow = (u) => u.pathname.endsWith('/api/file') && u.searchParams.get('path') === slow;
+
+  // Hold a real server response until a newer navigation has won; no timing-based sleeps.
+  async function holdSlow() {
+    const started = Promise.withResolvers();
+    const resume = Promise.withResolvers();
+    await page.route(isSlow, async (route) => {
+      const response = await route.fetch();
+      started.resolve();
+      await resume.promise;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await link('Slow').click();
+    await started.promise;
+    return async () => {
+      const finished = page.waitForEvent('requestfinished', (r) => isSlow(new URL(r.url())));
+      resume.resolve();
+      await finished;
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    };
+  }
+
+  await page.goto(url);
+  await heading('Editor').waitFor();
+  const finishFirst = await holdSlow();
+  // The wikilink both resolves the current file's target and preserves its own fragment.
+  await page.locator(`a.wikilink[data-path$="/fast.md"]`).click();
+  await heading('Fast').waitFor();
+  await finishFirst();
+  assert.equal(new URL(page.url()).searchParams.get('note'), fast);
+  assert.equal(new URL(page.url()).hash, '#choice');
+  assert.ok(await heading('Fast').isVisible());
+
+  const revision = 'Editor changed';
+  await lua(`vim.api.nvim_buf_set_lines(0, 0, 1, false, {${quote('# ' + revision)}})`);
+  await lua(`vim.api.nvim_exec_autocmds('TextChanged', {buffer = 0})`);
+  // A second stream sees the same document update without changing the app's state.
+  await page.evaluate((title) => new Promise((resolve) => {
+    const stream = new EventSource('api/events');
+    stream.addEventListener('doc', (e) => {
+      if (!JSON.parse(e.data).text.startsWith(`# ${title}\n`)) return;
+      stream.close();
+      resolve();
+    });
+  }), revision);
+  assert.ok(await heading('Fast').isVisible());
+
+  const checkbox = page.getByRole('checkbox');
+  const edited = page.waitForResponse((r) => r.url().endsWith('/api/task'));
+  await checkbox.check();
+  assert.equal((await edited).status(), 200);
+  await page.locator('input[data-task-line][checked]').waitFor();
+  assert.equal(await lua(`vim.api.nvim_buf_get_lines(vim.fn.bufnr(${quote(fast)}), 2, 3, false)[1]`), '- [x] Task');
+  assert.equal(await readFile(fast, 'utf8'), fastText);
+  assert.equal(new URL(page.url()).searchParams.get('note'), fast, 'loading a task must not switch the editor view');
+
+  const finishBack = await holdSlow();
+  await page.goBack();
+  assert.equal(page.url(), url, `Back did not restore the editor URL (title: ${await page.title()})`);
+  await heading(revision).waitFor().catch(async (err) => {
+    throw new Error(`Back restored the URL but showed ${await page.title()}`, { cause: err });
+  });
+  await finishBack();
+  assert.equal(new URL(page.url()).search, '');
+  assert.ok(await heading(revision).isVisible());
+
+  const finishSwitch = await holdSlow();
+  await lua(`vim.cmd.edit(${quote(other)})`);
+  await heading('Other').waitFor();
+  await finishSwitch();
+  assert.ok(await heading('Other').isVisible());
+  assert.equal(new URL(page.url()).search, '');
+  // Same wikilink text and directory, different source file and target.
+  await page.locator(`a.wikilink[data-path$="/slow.md"]`).click();
+  await heading('Slow').waitFor();
+  assert.equal(new URL(page.url()).hash, '#choice');
+  await lua(`require('markdown-browser').open()`);
+  await heading('Other').waitFor();
+});

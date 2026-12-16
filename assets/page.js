@@ -19,6 +19,7 @@
 
   let editor = null; // the document Neovim last sent
   let shown = null; // the document on screen: the editor's, or one reached through a link
+  let navigation = 0; // only the latest navigation can publish an async result
   let cursorLine = null;
   let stopped = false;
 
@@ -416,9 +417,9 @@
 
   // ---- wikilinks: pending until the resolver answers ------------------------------------------------------
 
-  const resolved = new Map(); // directory + destination -> {r, at, stale}
+  const resolved = new Map(); // root + source path + destination -> {r, at, stale}
   const asking = new Set();
-  const keyOf = (doc, dest) => `${docDir(doc)}\0${dest}`;
+  const keyOf = (doc, dest) => `${doc.root}\0${doc.path}\0${dest}`;
   const needsAsk = (e) => !e || e.stale || ((e.r.missing || e.r.error) && Date.now() - e.at > 5000);
 
   function styleWikilink(a, r) {
@@ -442,17 +443,15 @@
 
   // Styles every wikilink in `scope` from what is known; returns the destinations still to ask.
   function applyWikilinks(scope, doc) {
-    const ask = new Map();
+    const ask = new Set();
     for (const a of scope.querySelectorAll('a.wikilink[data-dest]')) {
       const dest = a.dataset.dest;
       const k = keyOf(doc, dest);
       const e = resolved.get(k);
       styleWikilink(a, e?.r);
-      if (needsAsk(e) && !asking.has(k) && !ask.has(dest)) {
-        ask.set(dest, a.dataset.anchor ? { dest, anchor: a.dataset.anchor } : { dest });
-      }
+      if (needsAsk(e) && !asking.has(k)) ask.add(dest);
     }
-    return [...ask.values()];
+    return [...ask].map((dest) => ({ dest }));
   }
 
   async function resolveLinks(doc, links) {
@@ -552,21 +551,24 @@
     if (!r.ok) throw new Error(await r.text());
     return {
       path, text: await r.text(), root: editor?.root ?? shown.root, fromLink: true,
+      revision: r.headers.get('X-Markdown-Revision'),
       title_hint: path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, ''),
     };
   }
 
   async function openFile(path, hash, link) {
+    const intent = ++navigation;
     let doc;
     try {
       doc = await fetchDoc(path);
     } catch (err) {
-      if (link) {
+      if (intent === navigation && link?.isConnected) {
         link.classList.add('missing');
         link.title = `cannot open: ${err.message}`;
       }
       return;
     }
+    if (intent !== navigation) return;
     const url = new URL(location.href);
     url.searchParams.set('note', path);
     url.hash = hash;
@@ -575,6 +577,7 @@
   }
 
   async function restoreLocation() {
+    const intent = ++navigation;
     if (!editor) return;
     const url = new URL(location.href);
     const path = url.searchParams.get('note');
@@ -585,9 +588,9 @@
     } else if (path) {
       try {
         const doc = await fetchDoc(path);
-        if (url.href === location.href) show(doc, { hash });
+        if (intent === navigation) show(doc, { hash });
       } catch (err) {
-        if (url.href !== location.href) return;
+        if (intent !== navigation) return;
         if (!shown) {
           history.replaceState(null, '', url.pathname);
           show(editor);
@@ -726,21 +729,28 @@
     const doc = shown;
     const checked = input.checked;
     const line = Number(input.dataset.taskLine);
-    if (taskBusy || !doc || !Number.isSafeInteger(line) || line < 1) {
+    if (taskBusy || !doc?.revision || !Number.isSafeInteger(line) || line < 1) {
       input.checked = !checked;
       return;
     }
     taskBusy = true;
     try {
       const source = doc.text.split(/\r\n?|\n/, line)[line - 1];
-      const r = await post('api/task', { path: doc.path, line, source, checked });
-      if (!r.ok) throw new Error(await r.text());
-      const { text } = await r.json();
-      if (shown === doc && typeof text === 'string') show({ ...doc, text }, { keepScroll: true });
+      const r = await post('api/task', { path: doc.path, revision: doc.revision, line, source, checked });
+      if (!r.ok) {
+        const message = await r.text();
+        if (r.status === 409 && doc.fromLink && shown === doc) {
+          const fresh = await fetchDoc(doc.path).catch(() => null);
+          if (fresh && shown === doc) show(fresh, { keepScroll: true });
+        }
+        throw new Error(message);
+      }
+      const { text, revision } = await r.json();
+      if (shown === doc && doc.fromLink) show({ ...doc, text, revision }, { keepScroll: true });
       if (statusEl.textContent.startsWith('Checkbox: ')) statusEl.textContent = '';
     } catch (err) {
       input.checked = !checked;
-      statusEl.textContent = `Checkbox: ${err.message}`;
+      if (input.isConnected || shown?.path === doc.path) statusEl.textContent = `Checkbox: ${err.message}`;
     } finally {
       taskBusy = false;
     }
@@ -771,6 +781,7 @@
     } else if (a.getAttribute('href')?.startsWith('#')) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
       e.preventDefault();
+      ++navigation;
       if (a.hash) {
         if (a.hash !== location.hash) history.pushState(null, '', a.hash);
         scrollToId(a.hash.slice(1));
@@ -834,22 +845,28 @@
   events.addEventListener('doc', (e) => {
     const recvAt = Date.now();
     const doc = JSON.parse(e.data);
-    const sameBuffer = editor?.path === doc.path;
-    if (!sameBuffer) cursorLine = null;
     const firstDoc = !editor;
-    const keepScroll = !!shown && !shown.fromLink && shown.path === doc.path;
-    if (!firstDoc && !keepScroll && (location.search || location.hash)) {
-      history.replaceState(null, '', location.pathname);
-    }
+    const sameBuffer = !firstDoc && editor.id === doc.id && editor.path === doc.path;
     editor = doc;
+    if (sameBuffer && (shown?.fromLink || location.search)) return;
+    if (!sameBuffer) cursorLine = null;
+    if (!firstDoc && !sameBuffer) {
+      ++navigation;
+      if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+    }
     try {
       if (firstDoc && location.search) void restoreLocation();
-      else show(doc, { keepScroll, hash: firstDoc ? location.hash.slice(1) : '', recvAt });
-      if (cursorLine !== null) follow(cursorLine);
+      else show(doc, { keepScroll: sameBuffer, hash: firstDoc ? location.hash.slice(1) : '', recvAt });
     } catch (err) {
       console.error(err);
       statusEl.textContent = `Cannot render this document: ${err.message}`;
     }
+  });
+  events.addEventListener('activate', () => {
+    ++navigation;
+    if (!location.search) return;
+    history.replaceState(null, '', location.pathname);
+    show(editor);
   });
   events.addEventListener('cursor', (e) => {
     // On a deep link, the initial cursor replay must not jump away from the heading.
@@ -864,6 +881,7 @@
   });
   events.addEventListener('close', () => {
     stopped = true;
+    ++navigation;
     events.close();
     statusEl.textContent = 'Preview stopped';
     html.classList.add('stopped');
