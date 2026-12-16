@@ -121,6 +121,8 @@
 
   const DATE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
   const nonempty = (v) => typeof v === 'string' && v.trim() !== '';
+  const calendar = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">'
+    + '<rect x="2" y="3.5" width="12" height="11" rx="1.5"/><path d="M5 2v3M11 2v3M2 7h12"/></svg>';
 
   // Front matter is replaced by as many blank lines, so token line numbers stay buffer lines.
   const FRONT = /^---\r?\n((?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/;
@@ -143,13 +145,14 @@
 
     const title = String(meta.title || env.h1 || titleHint);
     const rawTags = Array.isArray(meta.tags) ? meta.tags : [meta.tags];
-    const tags = rawTags.filter(nonempty).join(', ');
+    const tags = rawTags.filter(nonempty).map((tag) => `<li>${esc(tag)}</li>`).join('');
     const created = meta.created_at instanceof Date ? meta.created_at.toISOString() : meta.created_at;
-    const summary = [
-      nonempty(created) && `Created ${DATE.test(created) ? created.slice(0, 10) : created}`,
-      tags && `Tags: ${tags}`,
-    ].filter(Boolean).join(' · ');
-    const line = summary ? `<p class="frontmatter" data-line="1">${esc(summary)}</p>` : '';
+    const date = nonempty(created) && (DATE.test(created)
+      ? `<time datetime="${esc(created)}">${esc(created.slice(0, 10))}</time>`
+      : esc(created));
+    const summary = (date ? `<span class="frontmatter-created" role="group" aria-label="Created" title="Created">${calendar}${date}</span>` : '')
+      + (tags ? `<ul class="frontmatter-tags" role="list" aria-label="Tags">${tags}</ul>` : '');
+    const line = summary ? `<div class="frontmatter" data-line="1">${summary}</div>` : '';
     if (/<\/h1>/.test(html)) html = html.replace(/<\/h1>/, () => `</h1>\n${line}`);
     else html = `<h1 data-line="1">${esc(title)}</h1>\n${line}${html}`;
 

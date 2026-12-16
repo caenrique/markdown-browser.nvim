@@ -122,7 +122,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 - **Mermaid** diagrams are drawn at natural size in an isolated iframe to preserve label spacing, then scaled
   down to fit the preview width. **Expand** opens the zoomable overlay: wheel or pinch zooms around the pointer,
   drag pans, `+` `-` `0` (fit) and the buttons work, and `Esc` closes. Invalid diagrams show Mermaid's error.
-- **Front matter**: `title` names the page; `created_at` and `tags` appear on one muted line below the heading.
+- **Front matter**: `title` names the page; a calendar date (`created_at`) and tag pills share one muted line below the heading.
   The menu's **Front matter** entry shows all fields in the original YAML.
 - GitHub-flavoured Markdown: tables, task lists, strikethrough, autolinks, footnotes, GitHub-style heading ids,
   and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.

@@ -63,7 +63,10 @@ tr:nth-child(2n) td { background:color-mix(in srgb, var(--surface) 60%, transpar
 img { max-width:100%; }
 .muted { color:var(--muted); }
 
-.frontmatter { margin:0 0 16px; color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.frontmatter { display:flex; align-items:center; gap:10px; margin:0 0 16px; color:var(--muted); font-size:12px; overflow:hidden; white-space:nowrap; }
+.frontmatter-created { display:inline-flex; align-items:center; gap:4px; flex:none; }
+.frontmatter-tags { display:flex; gap:4px; list-style:none; margin:0; padding:0; }
+.frontmatter-tags li { border:1px solid var(--border); border-radius:999px; background:var(--surface); padding:0 7px; }
 
 /* task lists, wikilinks, link candidates */
 li.task { list-style:none; margin-left:-1.3em; }
