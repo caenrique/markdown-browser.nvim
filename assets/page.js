@@ -15,6 +15,7 @@
   const metadataDialog = $('metadata-dialog');
   const metadataContent = $('metadata-content');
   const config = JSON.parse(html.dataset.config);
+  html.style.setProperty('--content-width', `${config.maxWidth}px`);
   const dark = matchMedia('(prefers-color-scheme: dark)');
 
   let editor = null; // the document Neovim last sent
@@ -606,8 +607,10 @@
   // ---- outline: a landscape sidebar or a portrait popup ------------------------------------------------------
 
   const layoutStyle = getComputedStyle(main.parentElement);
-  const sidebarMinWidth = parseFloat(layoutStyle.getPropertyValue('--document-width'))
-    + 2 * parseFloat(layoutStyle.getPropertyValue('--outline-max-width'));
+  const sidebarMinWidth = config.maxWidth + 2 * (
+    parseFloat(layoutStyle.getPropertyValue('--document-gutter')) +
+    parseFloat(layoutStyle.getPropertyValue('--outline-max-width'))
+  );
   const roomy = matchMedia(`(min-width: ${Math.max(config.tocMinWidth, sidebarMinWidth)}px)`);
   const portrait = matchMedia('(orientation: portrait)');
   const outlinePrefs = config.outline;

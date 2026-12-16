@@ -47,6 +47,7 @@ require("markdown-browser").setup({
   filetypes = { "markdown" },
   debounce_ms = 50,    -- wait this long after the last edit before re-rendering
   theme = "auto",      -- "auto" (follow the browser) | "light" | "dark"
+  max_width = 900,     -- maximum Markdown content width in CSS px, excluding padding
   toc = { min_width = 1000 }, -- px; narrower pages fold the outline into a button
   host = "127.0.0.1",
   port = 0,            -- 0 = OS-assigned
@@ -122,7 +123,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
   In portrait panes the outline button opens a popup without resizing the document.
   Visibility is remembered separately for landscape and portrait when you reopen the preview.
-  The outline fits its labels up to 160 px at the right edge. The document's maximum content width is 900 px.
+  The outline fits its labels up to 160 px at the right edge. Set `max_width` to change the 900 px content cap.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
 - **Code blocks** show the fence language and highlight supported languages offline. Untagged or unsupported

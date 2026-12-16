@@ -393,15 +393,15 @@ T.test("task: linked CRLF file needs its latest revision and is never written", 
 end)
 
 T.test("page: the config reaches the page, escaped", function()
-  plugin({ theme = "dark", toc = { min_width = 777 } }, function(env)
+  plugin({ max_width = 760, toc = { min_width = 777 } }, function(env)
     vim.cmd.edit(env.dir .. "/a.md")
     vim.cmd("MarkdownBrowser")
     local srv = mb._state().server
     local page = T.request(srv, "GET", path(srv, "")).body
-    assert(page:find('data-theme="dark"', 1, true), page:sub(1, 200))
+    assert(page:find("&quot;maxWidth&quot;:760", 1, true), page:sub(1, 300))
     assert(page:find("&quot;tocMinWidth&quot;:777", 1, true), page:sub(1, 300))
     assert(not page:find("__CONFIG__", 1, true))
-    mb.setup({ theme = "auto", toc = { min_width = 1000 } })
+    mb.setup({ max_width = 900, toc = { min_width = 1000 } })
   end)
 end)
 

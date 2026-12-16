@@ -45,7 +45,11 @@ html.stopped main > :not(#status) { opacity:.45; }
 #metadata-content pre { margin:0; white-space:pre-wrap; }
 
 /* The landscape sidebar reserves only the space needed beside the document. */
-.layout { --document-width:964px; --outline-max-width:160px; }
+.layout {
+  --document-gutter:32px;
+  --document-width:calc(var(--content-width) + 2 * var(--document-gutter));
+  --outline-max-width:160px;
+}
 #outline {
   position:fixed; inset:var(--document-header-height) 0 auto auto;
   width:max-content; max-width:min(var(--outline-max-width), 100%);
@@ -64,14 +68,14 @@ html.portrait #outline { z-index:9; background:var(--bg); box-shadow:-8px 0 24px
 html.portrait #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
 html.portrait #outline-close:hover { border-color:var(--accent); }
 
-main { inline-size:100%; max-inline-size:var(--document-width); min-width:0; margin-inline:auto; padding:0 32px 96px; overflow-wrap:break-word; }
+main { inline-size:100%; max-inline-size:var(--document-width); min-width:0; margin-inline:auto; padding:0 var(--document-gutter) 96px; overflow-wrap:break-word; }
 html:not(.portrait) main {
   --document-space:calc(100% - var(--outline-width, 0px));
   inline-size:var(--document-space);
   margin-inline-start:clamp(0px, (100% - var(--document-width)) / 2, var(--document-space) - var(--document-width));
 }
 @media (width < 1000px) {
-  main { padding:0 clamp(24px, 50% - 450px, 32px) 16px; }
+  main { padding:0 clamp(24px, (100% - var(--content-width)) / 2, var(--document-gutter)) 16px; }
 }
 a { color:var(--accent); }
 
