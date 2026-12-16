@@ -56,23 +56,11 @@ html.stopped main > :not(#status) { opacity:.45; }
   padding:8px 16px 12px; font-size:13px; text-align:right;
 }
 nav ul { list-style:none; margin:0; padding:0; }
-nav li.l1 { margin-bottom:6px; font-size:1.1em; font-weight:600; }
-nav li.l2 { font-weight:600; }
-nav li.l3 {
-  --branch-width:7px; --branch-y:calc(2px + .5lh);
-  --branch-color:color-mix(in srgb, var(--muted) 65%, var(--bg));
-  position:relative; padding-inline-end:calc(var(--branch-width) + 4px); font-size:.92em;
-}
+nav li.l1 { font-size:1.1em; font-weight:600; }
+nav li.l2 { margin-top:8px; font-weight:600; }
+nav li.l3 { font-size:.92em; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
-nav li.l3::after {
-  content:""; position:absolute; pointer-events:none; inset-inline-end:0;
-  box-sizing:border-box; inline-size:var(--branch-width); border-inline-end:1px solid var(--branch-color);
-  inset-block:0 calc(100% - var(--branch-y)); border-block-end:1px solid var(--branch-color);
-}
-nav li.l3:has(+ .l3)::after {
-  inset-block-end:0; border-block-end:0;
-  background:linear-gradient(var(--branch-color), var(--branch-color)) 0 var(--branch-y) / 100% 1px no-repeat;
-}
+nav :where(.l1, .l2) > a { color:var(--fg); }
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { text-decoration:underline; text-underline-offset:2px; }
 #outline-close { display:none; }
