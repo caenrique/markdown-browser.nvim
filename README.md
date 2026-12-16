@@ -16,36 +16,15 @@ vim.pack.add({ "https://github.com/caenrique/markdown-browser.nvim" })
 
 ## Use
 
-| Command | Action |
-|---|---|
-| `:MarkdownBrowser` | Preview the current buffer in your system browser. |
-| `:MarkdownBrowser open system\|rex_split\|rex_tab` | Choose an opener for this preview. |
-| `:MarkdownBrowser follow on\|off\|toggle` | Control whether the preview follows the current Markdown buffer. |
-| `:MarkdownBrowser url` | Print the local preview URL. |
-| `:MarkdownBrowser stop` | Stop the preview server. |
-
-Rex openers require Rex and `terminal-browser`. The server listens only on loopback and stops when Neovim exits.
-
-## Configure
-
-Setup is optional. For example, to open previews in a Rex split by default:
-
-```lua
-require("markdown-browser").setup({ open = "rex_split" })
-```
-
-`open` also accepts a command with a `{url}` placeholder or a Lua function. Use `max_width` and `toc.max_width`
-to change the preview and outline widths.
-
-### Wikilinks
-
-`[[page]]`, `[[page|label]]`, and `[[page#heading]]` look for Markdown files beside the source document and in
-its project root. To use different lookup rules, pass `resolve = function(links, ctx, done) … end` to `setup()`.
-Each link has a `dest`; `ctx` gives you `from` (the source path, if named) and `root`. Call `done(results)` once
-with one result per link in order: `{ path = absolute_path }` for a match or `{ missing = true }` for no match.
-The preview handles heading fragments after the file is resolved.
+Open a Markdown buffer and run `:MarkdownBrowser`. See `:help markdown-browser` or the
+[Neovim help file](doc/markdown-browser.txt) for commands, settings, and custom wikilink resolvers.
 
 ## Tests
 
 Run `nvim --headless -u NONE -l tests/run.lua` locally. The [CI workflow](.github/workflows/tests.yml) also runs
 the Chromium tests.
+
+## License
+
+The plugin's original code is [MIT-licensed](LICENSE). Vendored assets retain their own terms; see the
+[third-party licenses](assets/vendor/THIRD_PARTY_LICENSES.txt) and [ELK source notice](assets/vendor/ELK-SOURCE.md).

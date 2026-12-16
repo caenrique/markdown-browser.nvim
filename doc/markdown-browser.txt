@@ -1,0 +1,111 @@
+*markdown-browser.txt*  Live Markdown preview in a browser
+
+===============================================================================
+OVERVIEW                                                     *markdown-browser*
+
+Preview unsaved Markdown in a browser. The preview renders an outline, code
+highlighting, and Mermaid diagrams. Task checkboxes edit the Neovim buffer;
+save the buffer normally to write those changes to disk.
+
+    |markdown-browser-commands|    User commands
+    |markdown-browser-config|      Setup options
+    |markdown-browser-openers|     Browser commands and custom openers
+    |markdown-browser-wikilinks|   Custom wikilink resolution
+
+===============================================================================
+COMMANDS                                            *markdown-browser-commands*
+
+:MarkdownBrowser                                             *:MarkdownBrowser*
+    Preview the current buffer using the configured opener. If its page is
+    still available, reuse it and show the current buffer there.
+
+:MarkdownBrowser open {system|rex_split|rex_tab}
+    Override the opener for this call. Changing the opener stops the existing
+    preview first; it does not change the configured default.
+
+:MarkdownBrowser follow [{on|off|toggle}]
+    Follow the current Markdown buffer, keep the preview on its document, or
+    toggle between the two. With no argument, toggle. Changes to the tracked
+    buffer still render when following is off.
+
+:MarkdownBrowser url
+    Print the local preview URL for the editor document. The URL includes a
+    private session token; don't share it.
+
+:MarkdownBrowser stop
+    Stop the loopback server and close previews the opener can control. An
+    ordinary browser tab may remain open with “Preview stopped”. The plugin
+    also stops the server on |VimLeavePre|.
+
+In Lua, `require('markdown-browser')` exposes `open([opener])`, `follow([on])`,
+`url()` (prints and returns the URL), and `stop()`.
+
+===============================================================================
+CONFIGURATION                                         *markdown-browser-config*
+
+Setup is optional. For example: >lua
+    require('markdown-browser').setup({
+      open = 'rex_split',
+      max_width = 900,
+      toc = { max_width = 220 },
+    })
+<
+Option             Default            Meaning ~
+open               'system'           See |markdown-browser-openers|.
+follow             true               Follow the current Markdown buffer.
+resolve            nil                See |markdown-browser-wikilinks|.
+filetypes          { 'markdown' }     Buffer filetypes to follow.
+debounce_ms        50                 Delay after edits before publishing them.
+theme              'auto'             'auto', 'light', or 'dark'. Auto uses the
+                                      browser preference. A saved choice wins.
+max_width          900                Markdown body width cap in CSS pixels.
+toc.min_width      1000               Minimum width for opening the outline by
+                                      default, if there is room beside the body.
+toc.max_width      160                Outline width cap in CSS pixels.
+host               '127.0.0.1'         Only this loopback address is accepted.
+port               0                  0 lets the OS allocate a port.
+
+===============================================================================
+OPENERS                                              *markdown-browser-openers*
+
+'system'     Open with |vim.ui.open()| (default).
+'rex_split'  Open terminal-browser in a right split in Rex.
+'rex_tab'    Open terminal-browser in a new Rex tab.
+
+The Rex presets need Rex and terminal-browser. Outside Rex, they warn and
+fall back to the system browser.
+
+The `open` option can also be an argv list such as `{ 'browser', '{url}' }`, a
+shell command such as `'browser {url}'`, or a Lua function. The string form
+shell-quotes the URL. The function receives `(url, ctx)` where `ctx.buf` is the
+buffer number and `ctx.path` is the absolute file path, if named.
+
+A function can return `nil` or a handle with optional callbacks:
+
+    alive()   Return true if the preview is still open. Called only if no page
+              is connected and the initial five-second connection window ended.
+    focus()   Focus the page when it is reused.
+    close()   Close the page when stopped or before the handle is replaced.
+
+===============================================================================
+WIKILINKS                                          *markdown-browser-wikilinks*
+
+`[[page]]`, `[[page|label]]`, and `[[page#heading]]` work without another plugin.
+The default resolver looks beside the source document and in its Git root (or
+its directory if there is no Git root). An unnamed buffer uses Neovim's working
+directory. The browser handles heading fragments after resolution.
+
+Set `resolve` in |markdown-browser-config| to a function `(links, ctx, done)`.
+`links` is a batch of `{ dest = string }` entries without fragments. `ctx.root`
+is the absolute root and `ctx.from` is the source path, or nil if unnamed.
+Call `done(results)` once, with one result per input in the same order:
+
+    { path = absolute_path, title = optional_title }
+    { missing = true }
+    { candidates = { { path = absolute_path, title = optional_title }, ... } }
+    { error = message }
+
+The callback may finish asynchronously. A resolver can authorize explicitly
+returned files outside the root, so only return paths you want to preview.
+
+vim:tw=78:ts=8:noet:ft=help:norl:

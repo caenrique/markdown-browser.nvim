@@ -1,6 +1,6 @@
 #!/bin/sh
-# Refreshes assets/vendor from npm tarballs at the pinned versions and records name, version and
-# sha256 of every file in assets/vendor/VERSIONS. Bump a version here, run it, commit the result.
+# Refreshes the pinned browser bundles, checksums, and redistribution notices.
+# Review bundle/dependency and source notices whenever a version changes.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -21,13 +21,14 @@ mermaid 12.4.1 dist/mermaid.min.js
 
 : > "$tmp/VERSIONS"
 echo "$PINS" | while read -r name version files; do
-  archive=$(cd "$tmp" && npm pack --silent "$name@$version")
+  archive=$(cd "$tmp" && npm pack --ignore-scripts --silent "$name@$version")
   for file in $files; do
-    dest="$out/$(basename "$file")"
+    dest="$tmp/$(basename "$file")"
     tar xOf "$tmp/$archive" "package/$file" > "$dest"
     printf '%s %s %s %s\n' "$name" "$version" "$(sha "$dest")" "$(basename "$dest")" >> "$tmp/VERSIONS"
   done
 done
-mv "$tmp/VERSIONS" "$out/VERSIONS"
+node scripts/vendor-licenses.cjs "$tmp" > "$tmp/THIRD_PARTY_LICENSES.txt"
+cp "$tmp"/*.js "$tmp/VERSIONS" "$tmp/THIRD_PARTY_LICENSES.txt" "$out/"
 cat "$out/VERSIONS"
 du -ch "$out"/* | tail -1
