@@ -125,7 +125,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 - **Outline**: the title is larger, and semibold h2 entries have more contrast than the smaller h3 entries.
   Extra space above each h2 groups its subheadings, with all labels aligned to the same right edge.
   The outline sits below the title row and scrolls independently if its entries don't fit.
-  When an h3 is current, its parent h2 gets a subtle background without changing text color. Only the current section is underlined.
+  An h2 gets a padded, subtle background when it or one of its h3s is current. Only the current section is underlined.
   In landscape panes it is a right sidebar. The document shifts or narrows only if the open sidebar needs the space.
   The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
   In portrait panes the outline button opens a popup without resizing the document.
