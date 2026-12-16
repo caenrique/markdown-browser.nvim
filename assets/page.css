@@ -8,20 +8,22 @@
   :root[data-theme="auto"] { --fg:#f0f6fc; --muted:#9198a1; --bg:#0d1117; --surface:#151b23; --border:#3d444d; --accent:#4493f8; --syntax-keyword:#ff7b72; --syntax-string:#a5d6ff; --syntax-value:#79c0ff; --syntax-name:#d2a8ff; --inline-code:#656c7633; color-scheme:dark; }
 }
 * { box-sizing: border-box; }
-[id] { scroll-margin-top: 56px; }
+[id] { scroll-margin-top:16px; }
 body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"; }
 
 /* header */
-#bar { position:sticky; top:0; z-index:10; height:44px; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--bg); border-bottom:1px solid var(--border); font-size:14px; }
-#title { flex:1; min-width:0; margin:0; font:inherit; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.document-header { display:flex; align-items:flex-start; gap:4px; padding-bottom:.6em; margin-bottom:16px; border-bottom:1px solid var(--border-muted); }
+.document-title { flex:1; min-width:0; margin-inline-end:8px; }
+.document-title h1 { margin:0; padding:0; border:0; }
 #status { color:var(--muted); font-size:12px; }
 #status:not(:empty) { padding:4px 16px; }
 html.offline #status { color:#9a6700; }
 html.stopped main { opacity:.45; }
-#bar > button, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
-#bar > button:not([hidden]) { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
+.document-header > button, #outline-close, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
+.document-header > button:not([hidden]), html.narrow #outline-close { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
+.document-header > button { margin-top:5px; }
 #outline-btn[aria-expanded="true"] { background:var(--surface); }
-#bar > button:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
+.document-header > button:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
 #theme-btn [data-icon] { display:none; }
 :root[data-theme="dark"] #theme-btn [data-icon="dark"],
 :root[data-theme="light"] #theme-btn [data-icon="light"],
@@ -42,23 +44,26 @@ html.stopped main { opacity:.45; }
 #metadata-content pre { margin:0; white-space:pre-wrap; }
 
 /* outline: a column when the window is wide enough (page.js sets .narrow), an overlay otherwise */
-html:not(.narrow).outline-open .layout { display:grid; grid-template-columns:280px minmax(0, 1fr); }
-nav { position:sticky; top:44px; height:calc(100vh - 44px); overflow:auto; padding:24px 16px; border-right:1px solid var(--border); font-size:13px; }
+html:not(.narrow).outline-open .layout { display:grid; grid-template-columns:minmax(0, 1fr) 280px; }
+#outline { position:sticky; top:0; height:100dvh; overflow:auto; padding:24px 16px; border-left:1px solid var(--border); font-size:13px; }
 nav ul { list-style:none; margin:0; padding:0; }
 nav li.l1 { margin-bottom:6px; font-weight:600; }
 nav li.l3 { padding-left:14px; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { font-weight:600; }
-html.narrow #outline { position:fixed; top:44px; left:0; right:0; bottom:0; height:auto; z-index:9; background:var(--bg); padding:16px 24px; border:0; font-size:15px; }
+#outline-close { display:none; }
+html.narrow #outline { position:fixed; inset:0 0 0 auto; width:min(340px, 100%); z-index:9; background:var(--bg); padding:12px 16px 16px; box-shadow:-8px 0 24px #0002; font-size:15px; }
+html.narrow #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
+html.narrow #outline-close:hover { border-color:var(--accent); }
 html.narrow main { padding:16px; padding-inline-start:24px; }
 
 main { inline-size:100%; max-inline-size:1064px; min-width:0; margin-inline:auto; padding:32px 32px 96px; overflow-wrap:break-word; }
 a { color:var(--accent); }
 
 /* README content: Primer Markdown's type scale and spacing. */
-main > :first-child, main > .title-anchor + * { margin-top:0; }
-main > :last-child { margin-bottom:0; }
+.document-content > :first-child { margin-top:0; }
+.document-content > :last-child { margin-bottom:0; }
 main a[href]:not(.wikilink) { text-decoration:none; }
 main a[href]:not(.wikilink):hover { text-decoration:underline; }
 main :where(h1, h2, h3, h4, h5, h6) { margin:24px 0 16px; font-weight:600; line-height:1.25; }
@@ -110,7 +115,7 @@ button.expand:hover { opacity:1; color:var(--accent); border-color:var(--accent)
 .table-scroll { overflow-x:auto; }
 main table, #metadata-content table { border-collapse:collapse; border-spacing:0; font-variant-numeric:tabular-nums; }
 main .table-scroll table { margin:0; }
-main > table { display:block; width:max-content; max-width:100%; overflow:auto; }
+.document-content > table { display:block; width:max-content; max-width:100%; overflow:auto; }
 main :is(th, td), #metadata-content :is(th, td) { border:1px solid var(--border); }
 main :is(th, td) { padding:6px 13px; }
 main th, #metadata-content th { font-weight:600; }

@@ -3,10 +3,12 @@
   const $ = (id) => document.getElementById(id);
   const html = document.documentElement;
   const main = document.querySelector('main');
+  const content = main.querySelector('.document-content');
   const nav = $('outline');
-  const titleEl = $('title');
+  const titleEl = main.querySelector('.document-title');
   const statusEl = $('status');
   const outlineBtn = $('outline-btn');
+  const outlineClose = $('outline-close');
   const editBtn = $('edit-btn');
   const themeBtn = $('theme-btn');
   const metadataDialog = $('metadata-dialog');
@@ -433,11 +435,16 @@
     // Keep formatting HTML, but never let a note embed another document or change the preview page.
     for (const el of tpl.content.querySelectorAll('script, iframe, frame, object, embed, meta, base, link, style, form')) el.remove();
     const ask = fixup(tpl.content, doc);
-    if (main.contains(tipAnchor)) hideTooltip();
-    main.replaceChildren(tpl.content);
-    nav.innerHTML = r.nav;
+    if (content.contains(tipAnchor) || titleEl.contains(tipAnchor)) hideTooltip();
+    const heading = r.headingId
+      ? tpl.content.getElementById(r.headingId)
+      : document.createElement('h1');
+    if (!r.headingId) heading.textContent = r.title;
+    titleEl.replaceChildren(heading);
+    content.replaceChildren(tpl.content);
+    nav.querySelector('.outline-links').innerHTML = r.nav;
     shown = { ...doc, title: r.title };
-    document.title = titleEl.textContent = r.title;
+    document.title = r.title;
     editBtn.hidden = !doc.path;
     if (editBtn.hidden && tipAnchor === editBtn) hideTooltip();
     metadataContent.innerHTML = r.frontmatter;
@@ -535,7 +542,7 @@
   const wide = matchMedia(`(min-width: ${config.tocMinWidth}px)`);
   let sidebarOpen = true;
   function setOutline(open) {
-    if (!open && nav.contains(document.activeElement)) outlineBtn.focus();
+    if (!open && nav.contains(document.activeElement)) outlineBtn.focus({ preventScroll: true });
     nav.hidden = !open;
     html.classList.toggle('outline-open', open);
     outlineBtn.setAttribute('aria-expanded', String(open));
@@ -550,7 +557,9 @@
     const open = nav.hidden;
     if (wide.matches) sidebarOpen = open;
     setOutline(open);
+    if (open && !wide.matches) outlineClose.focus({ preventScroll: true });
   });
+  outlineClose.addEventListener('click', () => setOutline(false));
 
   // The section being read is the last h2 or h3 that has reached the top.
   let spyQueued = false;
@@ -561,7 +570,7 @@
       spyQueued = false;
       let cur;
       for (const h of main.querySelectorAll('h2[id], h3[id]')) {
-        if (h.getBoundingClientRect().top > 90) break;
+        if (h.getBoundingClientRect().top > 32) break;
         cur = h;
       }
       nav.querySelector('.current')?.classList.remove('current');
@@ -629,16 +638,14 @@
 
   document.addEventListener('click', (e) => {
     const t = e.target;
+    if (!wide.matches && !t.closest('#outline, #outline-btn, dialog')) setOutline(false);
     const copyBtn = t.closest('button.copy');
     if (copyBtn) return void copyClick(copyBtn);
     const expandBtn = t.closest('button.expand');
     if (expandBtn) return void expand(expandBtn.closest('figure'));
     if (!t.closest('.candidates')) closeCandidates();
     const a = t.closest('a');
-    if (!a) {
-      if (!wide.matches && !t.closest('#outline, #bar, dialog')) setOutline(false);
-      return;
-    }
+    if (!a) return;
     if (a.dataset.external) {
       e.preventDefault();
       post('api/open', { url: a.href });

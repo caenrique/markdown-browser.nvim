@@ -37,12 +37,7 @@
       if (level === 2 || level === 3) state.env.outline.push({ level, slug, label });
       if (level === 1 && state.env.h1 === undefined) {
         state.env.h1 = label;
-        if (i === 0 && label && (!state.env.title || state.env.title === label)) {
-          // The title moves to the bar, but existing links and cursor following still need its target.
-          const anchor = new state.Token('html_block', '', 0);
-          anchor.content = `<div class="title-anchor" id="${esc(slug)}" data-line="${t[i].map[0] + 1}"></div>\n`;
-          t.splice(i, 3, anchor);
-        }
+        if (i === 0 && label && (!state.env.title || state.env.title === label)) state.env.headingId = slug;
       }
     }
   });
@@ -208,7 +203,7 @@
     const nav = `<ul><li class="l1"><a href="#document:top">${esc(title)}</a></li>` + env.outline
       .map((h) => `<li class="l${h.level}"><a href="#${esc(h.slug)}">${esc(h.label)}</a></li>`)
       .join('') + '</ul>';
-    return { title, html: line + html, nav, frontmatter: metadataTable(meta, source) };
+    return { title, headingId: env.headingId, html: line + html, nav, frontmatter: metadataTable(meta, source) };
   }
 
   window.mdrender = { render, slugify };

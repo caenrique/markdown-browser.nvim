@@ -111,12 +111,12 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 
 ## The page
 
-- **Header**: the title appears in the top bar, without repeating a matching leading `#` heading in the body.
-  Use the outline, edit, and theme icons. **Open in Neovim** edits the file currently in the preview
+- **Header**: the leading `#` heading serves as the title when it agrees with the front matter title (or none is set).
+  The edit, theme, and outline buttons sit to its right. **Open in Neovim** edits the file currently in the preview
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
 - **Outline**: the document title (back to the top), followed by h2 and h3 headings. The icon toggles it at any width.
-  At `toc.min_width` px or wider it starts as a sidebar; in narrower panes the overlay closes when you select an entry.
+  At `toc.min_width` px or wider it starts as a right sidebar; in narrower panes it opens as a right-hand drawer.
   The document is centered in the available space, with a maximum content width of 1000 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
