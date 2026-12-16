@@ -611,7 +611,6 @@
 
   function setFollow(on) {
     following = on;
-    followBtn.textContent = `Follow: ${on ? 'on' : 'off'}`;
     followBtn.setAttribute('aria-pressed', String(on));
   }
   setFollow(true);

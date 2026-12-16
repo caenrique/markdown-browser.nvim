@@ -20,14 +20,23 @@
     </svg>
   </button>
   <div id="preview-menu" popover>
-    <button id="follow-btn" type="button" aria-pressed="true">Follow: on</button>
-    <button id="edit-btn" type="button" hidden>Open in Neovim</button>
-    <button id="metadata-btn" type="button" aria-haspopup="dialog" hidden>Front matter</button>
+    <button id="follow-btn" class="menu-row" type="button" aria-pressed="true">
+      Follow Neovim
+      <small>Track the active Markdown buffer.</small>
+    </button>
+    <button id="edit-btn" class="menu-row" type="button" hidden>
+      Open in Neovim
+      <small>Edit the file shown in this preview.</small>
+    </button>
+    <button id="metadata-btn" class="menu-row" type="button" aria-haspopup="dialog" hidden>
+      Front matter
+      <small>View all document metadata.</small>
+    </button>
     <fieldset id="theme-picker">
       <legend>Theme</legend>
-      <label><input type="radio" name="theme" value="light">Light</label>
-      <label><input type="radio" name="theme" value="dark">Dark</label>
-      <label><input type="radio" name="theme" value="auto">Auto</label>
+      <label class="menu-row"><input type="radio" name="theme" value="light">Light</label>
+      <label class="menu-row"><input type="radio" name="theme" value="dark">Dark</label>
+      <label class="menu-row"><input type="radio" name="theme" value="auto">Auto<small>Match your system appearance.</small></label>
     </fieldset>
   </div>
 </header>

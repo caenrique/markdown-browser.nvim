@@ -111,9 +111,9 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 
 ## The page
 
-- **Header**: outline and menu icon buttons flank the document title. The menu contains **Follow**, **Open in Neovim**,
-  **Front matter**, and **Theme** (Light, Dark, or Auto). Theme changes apply to the current preview; a reload uses the configured default.
-  Only files under the root or returned by a resolver can be opened in Neovim.
+- **Header**: outline and menu icon buttons flank the document title. The menu shows described actions and checkmarks
+  for **Follow Neovim** and the selected theme. **Open in Neovim** only opens files under the root or returned by a
+  resolver. Theme changes apply to the current preview; a reload uses the configured default.
 - **Outline**: the h2 and h3 headings. The icon toggles it at any width. It starts as a sidebar when the window is
   at least `toc.min_width` px wide; on narrower panes it opens as an overlay and closes when you select a heading.
   The document is centered in the available space, with a maximum content width of 1000 px.
