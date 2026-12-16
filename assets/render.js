@@ -151,7 +151,7 @@
   const nonempty = (v) => typeof v === 'string' && v.trim() !== '';
   const calendar = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">'
     + '<rect x="2" y="3.5" width="12" height="11" rx="1.5"/><path d="M5 2v3M11 2v3M2 7h12"/></svg>';
-  const metadataButton = '<button class="frontmatter-details" type="button" aria-haspopup="dialog" aria-controls="metadata-dialog" aria-label="View all front matter" title="View all front matter">'
+  const metadataButton = '<button class="frontmatter-details" type="button" aria-haspopup="dialog" aria-controls="metadata-dialog" aria-label="View all front matter" data-tooltip>'
     + '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">'
     + '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 7h12M6 3v10"/></svg></button>';
 

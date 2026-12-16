@@ -8,13 +8,18 @@
 </head>
 <body>
 <header id="bar">
-  <button id="outline-btn" type="button" aria-controls="outline" aria-label="Outline" aria-expanded="false" title="Toggle outline">
+  <button id="outline-btn" type="button" aria-controls="outline" aria-label="Toggle outline" aria-expanded="false" data-tooltip>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
       <rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 3v10"/>
     </svg>
   </button>
   <span id="title"></span>
-  <button id="theme-btn" type="button" aria-label="Cycle theme">
+  <button id="edit-btn" type="button" aria-label="Open in Neovim" data-tooltip hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+      <path d="m2 14 .7-3.5L11.8 1.4l2.8 2.8-9.1 9.1L2 14ZM10.4 2.8l2.8 2.8"/>
+    </svg>
+  </button>
+  <button id="theme-btn" type="button" aria-label="Cycle theme" data-tooltip>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
       <path data-icon="dark" d="M13.5 9.5A5.75 5.75 0 0 1 6.5 2.5a5.75 5.75 0 1 0 7 7Z"/>
       <g data-icon="light">
@@ -30,10 +35,11 @@
 <dialog id="metadata-dialog" aria-labelledby="metadata-title">
   <form method="dialog">
     <h2 id="metadata-title">Front matter</h2>
-    <button type="submit" autofocus>Close</button>
+    <button type="submit" autofocus aria-label="Close front matter" data-tooltip>Close</button>
   </form>
   <div id="metadata-content" tabindex="0" role="region" aria-label="Front matter fields"></div>
 </dialog>
+<span id="button-tooltip" popover="manual" aria-hidden="true"></span>
 <div class="layout"><nav id="outline" aria-label="Outline" hidden></nav><main id="document:top"><p class="muted">Waiting for Neovim...</p></main></div>
 <script src="assets/markdown-it.umd.min.js"></script>
 <script src="assets/markdown-it-footnote.min.js"></script>

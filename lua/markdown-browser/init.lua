@@ -164,10 +164,16 @@ local function new_app(template)
       end)
     end,
     open = function(url) vim.schedule(function() vim.ui.open(url) end) end,
-    edit = function(real)
+    edit = function(real, cb)
       vim.schedule(function()
         local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(real))
-        if not ok then warn(tostring(err), vim.log.levels.ERROR) end
+        if ok then
+          local block = vim.env.REX_BLOCK
+          if block then pcall(vim.system, { "rex", "focus", block }, { timeout = 1000 }) end
+        else
+          warn(tostring(err), vim.log.levels.ERROR)
+        end
+        cb(ok)
       end)
     end,
   }

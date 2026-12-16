@@ -19,13 +19,18 @@ body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.5 -apple-sys
 html.offline #status { color:#9a6700; }
 html.stopped main { opacity:.45; }
 #bar > button, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
-#bar > button { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
+#bar > button:not([hidden]) { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
 #outline-btn[aria-expanded="true"] { background:var(--surface); }
 #bar > button:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
 #theme-btn [data-icon] { display:none; }
 :root[data-theme="dark"] #theme-btn [data-icon="dark"],
 :root[data-theme="light"] #theme-btn [data-icon="light"],
 :root[data-theme="auto"] #theme-btn [data-icon="auto"] { display:inline; }
+#button-tooltip {
+  position:fixed; inset:auto; margin:0; border:0; border-radius:6px; padding:5px 8px;
+  width:max-content; max-width:calc(100% - 16px); background:#24292f; color:#fff;
+  font-size:12px; line-height:1.5; overflow-wrap:anywhere;
+}
 #metadata-dialog { color:var(--fg); background:var(--bg); border:1px solid var(--border); border-radius:8px; }
 #metadata-dialog { width:min(600px, calc(100% - 32px)); }
 #metadata-dialog form { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }

@@ -111,9 +111,9 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 
 ## The page
 
-- **Header**: outline and theme buttons flank the document title. Click the theme icon to cycle Dark, Light, and Auto.
-  The selected mode is saved in Neovim's state directory and restored when reopening; `theme` sets the default before
-  a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
+- **Header**: use the outline, edit, and theme icons. **Open in Neovim** edits the file currently in the preview
+  and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
+  Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
 - **Outline**: the document title (back to the top), followed by h2 and h3 headings. The icon toggles it at any width.
   At `toc.min_width` px or wider it starts as a sidebar; in narrower panes the overlay closes when you select an entry.
   The document is centered in the available space, with a maximum content width of 1000 px.

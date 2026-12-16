@@ -100,7 +100,7 @@ Server.__index = Server
 ---@field theme fun(mode: string, cb: fun(ok: boolean)): boolean
 ---@field copy fun(text: string)
 ---@field open fun(url: string)
----@field edit fun(real: string)
+---@field edit fun(real: string, cb: fun(ok: boolean))
 
 ---@param opts { host: string, port: integer, token: string, assets: table<string, { type: string, body: string }>, app: MarkdownBrowserApp }
 ---@return table? server
@@ -274,8 +274,10 @@ function API.edit(self, client, body)
   if type(body.path) ~= "string" or not body.path:match("^/") then return false end
   self:check(body.path, function(real, status)
     if not real then return self:reply(client, status, "not allowed") end
-    self.app.edit(real)
-    self:json(client, 200, { ok = true })
+    self.app.edit(real, function(opened)
+      if opened then self:json(client, 200, { ok = true })
+      else self:reply(client, 500, "could not edit the file; check Neovim for details") end
+    end)
   end)
   return true
 end

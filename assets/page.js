@@ -7,6 +7,7 @@
   const titleEl = $('title');
   const statusEl = $('status');
   const outlineBtn = $('outline-btn');
+  const editBtn = $('edit-btn');
   const themeBtn = $('theme-btn');
   const metadataDialog = $('metadata-dialog');
   const metadataContent = $('metadata-content');
@@ -31,6 +32,59 @@
   const post = (path, body) => fetch(path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
+
+  // One top-layer tooltip works for sticky tools, clipped code blocks, and dialogs.
+  const tooltip = $('button-tooltip');
+  let tipAnchor;
+  let tipClosing;
+  const tipTarget = (el) => el.closest('button[data-tooltip]:not(:disabled)');
+
+  function hideTooltip() {
+    clearTimeout(tipClosing);
+    tipAnchor = null;
+    if (tooltip.matches(':popover-open')) tooltip.hidePopover();
+  }
+
+  function showTooltip(btn) {
+    clearTimeout(tipClosing);
+    const host = btn.closest('dialog') ?? document.body;
+    if (tooltip.parentElement !== host) {
+      hideTooltip();
+      host.append(tooltip);
+    }
+    tipAnchor = btn;
+    tooltip.textContent = btn.dataset.tooltip || btn.ariaLabel;
+    if (!tooltip.matches(':popover-open')) tooltip.showPopover();
+    const box = btn.getBoundingClientRect();
+    const width = tooltip.offsetWidth;
+    const height = tooltip.offsetHeight;
+    const below = box.bottom + 5;
+    const centered = box.left + (box.width - width) / 2;
+    tooltip.style.left = `${Math.max(8, Math.min(centered, html.clientWidth - width - 8))}px`;
+    tooltip.style.top = `${Math.max(8, below + height <= innerHeight - 8 ? below : box.top - height - 5)}px`;
+  }
+
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const btn = tipTarget(e.target);
+    if (btn && btn !== tipAnchor) showTooltip(btn);
+    else if (btn || tooltip.contains(e.target)) clearTimeout(tipClosing);
+  });
+  document.addEventListener('pointerout', (e) => {
+    if (!tipAnchor || !tipAnchor.contains(e.target) && !tooltip.contains(e.target)) return;
+    if (tipAnchor.contains(e.relatedTarget) || tooltip.contains(e.relatedTarget) || tipAnchor.matches(':focus-visible')) return;
+    tipClosing = setTimeout(hideTooltip, 150);
+  });
+  document.addEventListener('focusin', (e) => {
+    const btn = tipTarget(e.target);
+    if (btn?.matches(':focus-visible')) showTooltip(btn);
+  });
+  document.addEventListener('focusout', (e) => {
+    if (e.target === tipAnchor && !tipAnchor.matches(':hover') && !tooltip.matches(':hover')) hideTooltip();
+  });
+  addEventListener('scroll', hideTooltip, { capture: true, passive: true });
+  addEventListener('resize', hideTooltip);
+  addEventListener('blur', hideTooltip);
 
   // ---- paths --------------------------------------------------------------------------------------
 
@@ -153,6 +207,7 @@
   let overlay = null;
 
   function closeOverlay() {
+    if (overlay?.contains(tipAnchor)) hideTooltip();
     overlay?.remove();
     overlay = null;
   }
@@ -161,15 +216,16 @@
     const r = done.get(`${mermaidTheme()}\0${fig.dataset.mermaid}`);
     if (!r || r.error) return;
     closeOverlay();
+    hideTooltip();
     const ov = document.createElement('div');
     ov.className = 'overlay';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-label', 'Diagram');
     ov.innerHTML = '<div class="overlay-tools">'
-      + '<button type="button" data-act="out" title="Zoom out (-)">-</button>'
-      + '<button type="button" data-act="in" title="Zoom in (+)">+</button>'
-      + '<button type="button" data-act="fit" title="Fit to the window (0)">Fit</button>'
-      + '<button type="button" data-act="close" title="Close (Esc)">Close</button></div>'
+      + '<button type="button" data-act="out" aria-label="Zoom out" data-tooltip="Zoom out (-)">-</button>'
+      + '<button type="button" data-act="in" aria-label="Zoom in" data-tooltip="Zoom in (+)">+</button>'
+      + '<button type="button" data-act="fit" aria-label="Fit to the window" data-tooltip="Fit to the window (0)">Fit</button>'
+      + '<button type="button" data-act="close" aria-label="Close diagram" data-tooltip="Close diagram (Esc)">Close</button></div>'
       + '<div class="overlay-stage"><img alt="diagram"></div>';
     const stage = ov.querySelector('.overlay-stage');
     const img = ov.querySelector('img');
@@ -292,7 +348,7 @@
       const bar = document.createElement('div');
       bar.className = 'code-bar';
       bar.innerHTML = `<span class="code-lang">${CODE_ICON}<span></span></span>`
-        + `<button class="copy" type="button" aria-label="Copy code" title="Copy code">${COPY_ICON}</button>`;
+        + `<button class="copy" type="button" aria-label="Copy code" data-tooltip>${COPY_ICON}</button>`;
       bar.querySelector('.code-lang span').textContent = code.className.match(/(?:^|\s)language-(\S+)/)?.[1] || 'Text';
       wrap.append(bar, pre);
     }
@@ -301,7 +357,8 @@
       btn.type = 'button';
       btn.className = 'expand';
       btn.textContent = 'Expand';
-      btn.title = 'Open the diagram full size';
+      btn.ariaLabel = 'Open diagram full size';
+      btn.dataset.tooltip = '';
       fig.append(btn);
     }
     return applyWikilinks(frag, doc);
@@ -376,13 +433,19 @@
     // Keep formatting HTML, but never let a note embed another document or change the preview page.
     for (const el of tpl.content.querySelectorAll('script, iframe, frame, object, embed, meta, base, link, style, form')) el.remove();
     const ask = fixup(tpl.content, doc);
+    if (main.contains(tipAnchor)) hideTooltip();
     main.replaceChildren(tpl.content);
     nav.innerHTML = r.nav;
     shown = { ...doc, title: r.title };
     document.title = titleEl.textContent = r.title;
+    editBtn.hidden = !doc.path;
+    if (editBtn.hidden && tipAnchor === editBtn) hideTooltip();
     metadataContent.innerHTML = r.frontmatter;
     if (r.frontmatter) {
-      main.querySelector('.frontmatter-details')?.addEventListener('click', () => metadataDialog.showModal());
+      main.querySelector('.frontmatter-details')?.addEventListener('click', () => {
+        hideTooltip();
+        metadataDialog.showModal();
+      });
     } else if (metadataDialog.open) {
       metadataDialog.close();
     }
@@ -553,12 +616,14 @@
     if (!code) return;
     const via = await copyText(code.textContent);
     btn.dataset.via = via || '';
-    btn.title = btn.ariaLabel = via ? 'Copied' : 'Copy failed';
+    btn.ariaLabel = via ? 'Copied' : 'Copy failed';
     if (via) btn.innerHTML = CHECK_ICON;
+    if (tipAnchor === btn) showTooltip(btn);
     setTimeout(() => {
-      btn.title = btn.ariaLabel = 'Copy code';
+      btn.ariaLabel = 'Copy code';
       btn.innerHTML = COPY_ICON;
       delete btn.dataset.via;
+      if (tipAnchor === btn) showTooltip(btn);
     }, 1500);
   }
 
@@ -598,6 +663,7 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideTooltip();
     if (overlay) {
       if (overlay.keys(e)) e.preventDefault();
     } else if (e.key === 'Escape') {
@@ -608,12 +674,26 @@
 
   // ---- header -----------------------------------------------------------------------------------------------
 
-  metadataDialog.addEventListener('close', () => main.querySelector('.frontmatter-details')?.focus());
+  metadataDialog.addEventListener('close', () => {
+    if (metadataDialog.contains(tipAnchor)) hideTooltip();
+    main.querySelector('.frontmatter-details')?.focus();
+  });
+  editBtn.addEventListener('click', async () => {
+    if (!shown?.path) return;
+    try {
+      const response = await post('api/edit', { path: shown.path });
+      if (!response.ok) throw new Error(await response.text());
+      if (statusEl.textContent.startsWith('Open in Neovim: ')) statusEl.textContent = '';
+    } catch (err) {
+      statusEl.textContent = `Open in Neovim: ${err.message}`;
+    }
+  });
 
   const nextTheme = { dark: 'light', light: 'auto', auto: 'dark' };
   function setTheme(theme) {
     html.dataset.theme = theme;
-    themeBtn.title = themeBtn.ariaLabel = `Theme: ${theme}. Switch to ${nextTheme[theme]}`;
+    themeBtn.ariaLabel = `Theme: ${theme}. Switch to ${nextTheme[theme]}`;
+    if (tipAnchor === themeBtn) showTooltip(themeBtn);
   }
   setTheme(Object.hasOwn(nextTheme, html.dataset.theme) ? html.dataset.theme : 'auto');
   let themeSave = Promise.resolve();

@@ -130,7 +130,7 @@ function T.start_server(app, assets)
     theme = function() return false end,
     copy = function(text) ctx.calls.copy = text end,
     open = function(url) ctx.calls.open = url end,
-    edit = function(real) ctx.calls.edit = real end,
+    edit = function(real, cb) ctx.calls.edit = real; cb(true) end,
   }
   local srv, err = server.start({
     host = "127.0.0.1", port = 0, token = "tok",
