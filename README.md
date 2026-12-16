@@ -116,6 +116,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   Only files under the root or returned by a resolver can be opened in Neovim.
 - **Outline**: the h2 and h3 headings. The icon toggles it at any width. It starts as a sidebar when the window is
   at least `toc.min_width` px wide; on narrower panes it opens as an overlay and closes when you select a heading.
+  Hiding the sidebar on a wide pane lets paragraphs use the full content width.
 - **Code blocks** have a **Copy** button: `navigator.clipboard`, falling back to Neovim's `+` register through the
   server when the browser refuses.
 - **Mermaid** diagrams are drawn at natural size in an isolated iframe to preserve label spacing, then scaled
