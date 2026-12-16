@@ -22,6 +22,12 @@
   let following = true;
   let stopped = false;
 
+  // Primer Octicons 16px glyphs (assets/vendor/OCTICONS-LICENSE).
+  const octicon = (paths) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">${paths}</svg>`;
+  const CODE_ICON = octicon('<path d="m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734L13.94 8l-3.72-3.72a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215Zm-6.56 0a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L2.06 8l3.72 3.72a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L.47 8.53a.75.75 0 0 1 0-1.06Z"/>');
+  const COPY_ICON = octicon('<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z"/><path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/>');
+  const CHECK_ICON = octicon('<path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/>');
+
   // Inspectable from outside (browser eval): diagram draws and per-update timings.
   window.__mermaidRenders = 0;
   window.__timings = [];
@@ -287,12 +293,12 @@
       const wrap = document.createElement('div');
       wrap.className = 'code';
       pre.replaceWith(wrap);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'copy';
-      btn.textContent = 'Copy';
-      btn.setAttribute('aria-label', 'Copy code');
-      wrap.append(pre, btn);
+      const bar = document.createElement('div');
+      bar.className = 'code-bar';
+      bar.innerHTML = `<span class="code-lang">${CODE_ICON}<span></span></span>`
+        + `<button class="copy" type="button" aria-label="Copy code" title="Copy code">${COPY_ICON}</button>`;
+      bar.querySelector('.code-lang span').textContent = code.className.match(/(?:^|\s)language-(\S+)/)?.[1] || 'Text';
+      wrap.append(bar, pre);
     }
     for (const fig of frag.querySelectorAll('figure.diagram')) {
       const btn = document.createElement('button');
@@ -524,10 +530,17 @@
   }
 
   async function copyClick(btn) {
-    const via = await copyText(btn.parentNode.querySelector('code').textContent);
+    const code = btn.closest('.code')?.querySelector('pre > code');
+    if (!code) return;
+    const via = await copyText(code.textContent);
     btn.dataset.via = via || '';
-    btn.textContent = via ? 'Copied' : 'Copy failed';
-    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    btn.title = btn.ariaLabel = via ? 'Copied' : 'Copy failed';
+    if (via) btn.innerHTML = CHECK_ICON;
+    setTimeout(() => {
+      btn.title = btn.ariaLabel = 'Copy code';
+      btn.innerHTML = COPY_ICON;
+      delete btn.dataset.via;
+    }, 1500);
   }
 
   document.addEventListener('click', (e) => {

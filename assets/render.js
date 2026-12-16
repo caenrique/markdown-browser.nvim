@@ -1,7 +1,16 @@
 // Markdown to HTML for the page: markdown-it plus the rules the previewer needs. Pure text in, strings
 // out; whatever needs the DOM, the document path or the resolver happens in page.js afterwards.
 (() => {
-  const md = window.markdownit({ html: true, linkify: true }).use(window.markdownitFootnote);
+  const md = window.markdownit({
+    html: true,
+    linkify: true,
+    highlight: (text, lang) => {
+      const language = lang.toLowerCase();
+      return window.hljs?.getLanguage(language)
+        ? window.hljs.highlight(text, { language, ignoreIllegals: true }).value
+        : '';
+    },
+  }).use(window.markdownitFootnote);
   const esc = md.utils.escapeHtml;
 
   // GitHub-style slug, shared by heading ids and [[note#heading]] anchors.

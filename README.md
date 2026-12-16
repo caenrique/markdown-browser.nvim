@@ -4,12 +4,12 @@ Preview any Markdown buffer in a browser, live, with wikilinks resolved by a fun
 
 - Updates from the **unsaved buffer** while you type and scrolls to your cursor.
 - Opens where you want: a Rex split or tab, the system browser, a command, or a Lua function.
-- Compact metadata, responsive outline, copy buttons on code blocks, Mermaid diagrams with an expand overlay
-  (zoom, pan), GitHub callouts, footnotes, tables, task lists, light and dark themes.
+- Compact metadata, responsive outline, highlighted code with language labels and copy buttons, Mermaid diagrams
+  with an expand overlay (zoom, pan), GitHub callouts, footnotes, tables, task lists, light and dark themes.
 - Follows links: anchors, relative Markdown files (Back and Forward work), local files, external URLs.
 - `[[wikilinks]]` resolve through `resolve = function(links, ctx, done)`; the default looks for `<dest>.md`.
 - Nothing to install besides the plugin: the server runs inside Neovim (`vim.uv`), the page renders in the browser
-  with vendored markdown-it and mermaid. No CDN, no Node, no build step.
+  with vendored markdown-it, Highlight.js and Mermaid. No CDN, no Node, no build step.
 
 Requires Neovim 0.10 or later and a browser. Developed on macOS; nothing in it is macOS-specific besides the
 default opener, which needs Rex and `terminal-browser` (use `open = "system"` elsewhere).
@@ -117,8 +117,9 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 - **Outline**: the h2 and h3 headings. The icon toggles it at any width. It starts as a sidebar when the window is
   at least `toc.min_width` px wide; on narrower panes it opens as an overlay and closes when you select a heading.
   Hiding the sidebar on a wide pane lets paragraphs use the full content width.
-- **Code blocks** have a **Copy** button: `navigator.clipboard`, falling back to Neovim's `+` register through the
-  server when the browser refuses.
+- **Code blocks** show the fence language and highlight supported languages offline. Untagged or unsupported
+  blocks stay plain. The GitHub copy icon copies the original code via `navigator.clipboard`, falling back to
+  Neovim's `+` register through the server.
 - **Mermaid** diagrams are drawn at natural size in an isolated iframe to preserve label spacing, then scaled
   down to fit the preview width. **Expand** opens the zoomable overlay: wheel or pinch zooms around the pointer,
   drag pans, `+` `-` `0` (fit) and the buttons work, and `Esc` closes. Invalid diagrams show Mermaid's error.
