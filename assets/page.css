@@ -60,11 +60,20 @@ nav li.l1 { margin-bottom:6px; font-size:1.1em; font-weight:600; }
 nav li.l2 { font-weight:600; }
 nav li.l3 { font-size:.92em; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
-nav li.l3 > a { position:relative; }
-nav li.l3 > a::after {
-  content:""; position:absolute; inset-inline-start:calc(100% + 4px); inset-block-start:.45em;
-  inline-size:7px; block-size:7px; border-inline-end:1px solid var(--muted); border-block-end:1px solid var(--muted);
-  border-end-end-radius:2px;
+nav li { position:relative; --branch-y:calc(2px + .5lh); }
+nav li:is(.l2:has(+ .l3), .l3)::after {
+  content:""; position:absolute; pointer-events:none; inset-inline-start:calc(100% + 4px);
+  box-sizing:border-box; inline-size:7px; border-inline-end:1px solid var(--muted);
+}
+nav li.l2:has(+ .l3)::after {
+  inset-block:var(--branch-y) 0; border-block-start:1px solid var(--muted); border-start-end-radius:2px;
+}
+nav li.l3::after {
+  inset-block:0 calc(100% - var(--branch-y)); border-block-end:1px solid var(--muted); border-end-end-radius:2px;
+}
+nav li.l3:has(+ .l3)::after {
+  inset-block-end:0; border-block-end:0; border-end-end-radius:0;
+  background:linear-gradient(var(--muted), var(--muted)) 0 var(--branch-y) / 100% 1px no-repeat;
 }
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { text-decoration:underline; text-underline-offset:2px; }
