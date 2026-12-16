@@ -125,7 +125,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
 - **Outline**: lists h2 and h3 headings, not the document title. Semibold h2 entries have more contrast than the smaller h3 entries.
   Extra space above each h2 groups its subheadings, with all labels aligned to the same left edge.
-  The outline scrolls independently; reaching its edge doesn't scroll the document.
+  The outline scrolls independently without showing a scrollbar; reaching its edge doesn't scroll the document.
   An h2 gets a padded, subtle background when it or one of its h3s is current. Only the current section is underlined.
   The outline keeps the highlighted h2 in view, pinning it at the top while reading a group too tall to fit.
   In landscape panes it is a left sidebar aligned with the document title. The document shifts or narrows only if the open sidebar needs the space.

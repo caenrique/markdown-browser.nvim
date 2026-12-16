@@ -55,7 +55,7 @@ html.stopped main > :not(#status) { opacity:.45; }
   max-height:calc(100dvh - var(--outline-top, 0px)); font-size:13px; text-align:start;
 }
 #outline:not([hidden]) { display:flex; flex-direction:column; }
-.outline-links { overflow:auto; overscroll-behavior-y:contain; overflow-wrap:anywhere; margin-top:8px; padding:0 16px 12px; }
+.outline-links { overflow:auto; scrollbar-width:none; overscroll-behavior-y:contain; overflow-wrap:anywhere; margin-top:8px; padding:0 16px 12px; }
 nav ul { list-style:none; margin:0; padding:0; }
 nav li.l2 { margin-top:6px; }
 nav li.l3 { font-size:.92em; }
