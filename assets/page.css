@@ -63,7 +63,9 @@ nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; 
 nav :where(.l1) > a { color:var(--fg); }
 nav :where(.l2) > a { color:color-mix(in srgb, var(--fg) 45%, var(--muted)); }
 /* An active H3 belongs to the nearest preceding H2. */
-nav :where(.l2:has(~ .l3 > a.current):not(:has(~ .l2 ~ .l3 > a.current))) > a,
+nav :where(.l2:has(~ .l3 > a.current):not(:has(~ .l2 ~ .l3 > a.current))) > a {
+  background-color:color-mix(in srgb, var(--accent) 14%, transparent); border-radius:4px;
+}
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { text-decoration:underline; text-underline-offset:2px; }
 #outline-close { display:none; }
