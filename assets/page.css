@@ -47,8 +47,7 @@ nav a.current { font-weight:600; }
 html.narrow #outline { position:fixed; top:44px; left:0; right:0; bottom:0; height:auto; z-index:9; background:var(--bg); padding:16px 24px; border:0; font-size:15px; }
 html.narrow main { padding:16px; padding-inline-start:24px; }
 
-main { padding:32px 32px 96px; min-width:0; overflow-wrap:break-word; }
-html:is(.narrow, .outline-open) main > :not(.diagram):not(.table-scroll) { max-width:1000px; }
+main { inline-size:100%; max-inline-size:1064px; min-width:0; margin-inline:auto; padding:32px 32px 96px; overflow-wrap:break-word; }
 a { color:var(--accent); }
 
 /* README content: Primer Markdown's type scale and spacing. */
