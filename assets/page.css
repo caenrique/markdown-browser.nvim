@@ -21,7 +21,7 @@ body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.5 -apple-sys
 html.offline #status { color:#9a6700; }
 html.stopped main > :not(#status) { opacity:.45; }
 .document-header > button, #outline-close, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
-.document-header > button:not([hidden]), html.narrow #outline-close { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
+.document-header > button:not([hidden]), html.portrait #outline-close { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
 .document-header > button { margin-top:5px; }
 #outline-btn[aria-expanded="true"] { background:var(--surface); }
 .document-header > button:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
@@ -44,7 +44,7 @@ html.stopped main > :not(#status) { opacity:.45; }
 #metadata-content :is(th, td) { padding:6px 10px; text-align:start; vertical-align:top; white-space:pre-wrap; }
 #metadata-content pre { margin:0; white-space:pre-wrap; }
 
-/* The outline is out of flow in both sidebar and drawer modes. */
+/* The landscape sidebar reserves only the space needed beside the document. */
 .layout { --document-width:1064px; --outline-max-width:160px; }
 #outline {
   position:fixed; inset:var(--document-header-height) 0 auto auto;
@@ -59,11 +59,17 @@ nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; 
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { font-weight:600; }
 #outline-close { display:none; }
-html.narrow #outline { z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
-html.narrow #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
-html.narrow #outline-close:hover { border-color:var(--accent); }
+html:not(.portrait) #outline { max-width:min(var(--outline-max-width), 40%); }
+html.portrait #outline { z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
+html.portrait #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
+html.portrait #outline-close:hover { border-color:var(--accent); }
 
 main { inline-size:100%; max-inline-size:var(--document-width); min-width:0; margin-inline:auto; padding:0 32px 96px; overflow-wrap:break-word; }
+html:not(.portrait) main {
+  --document-space:calc(100% - var(--outline-width, 0px));
+  inline-size:var(--document-space);
+  margin-inline-start:clamp(0px, (100% - var(--document-width)) / 2, var(--document-space) - var(--document-width));
+}
 @media (width < 1000px) {
   main { padding:0 24px 16px; }
 }

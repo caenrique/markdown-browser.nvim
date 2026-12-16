@@ -118,8 +118,9 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
 - **Outline**: right-aligned entries for the document title (back to the top), followed by h2 and h3 headings.
   The outline sits below the title row and scrolls independently if its entries don't fit.
-  Toggle it with the outline icon. It starts as a sidebar when the pane is at least `toc.min_width` px wide
-  and has room beside the centered document; otherwise it opens as an overlay without resizing the document.
+  In landscape panes it is a right sidebar. The document shifts or narrows only if the open sidebar needs the space.
+  The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
+  In portrait panes the outline button opens a popup without resizing the document.
   The outline fits its labels up to 160 px at the right edge. The document's maximum content width is 1000 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.

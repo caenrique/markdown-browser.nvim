@@ -551,29 +551,35 @@
   }
   addEventListener('popstate', restoreLocation);
 
-  // ---- outline: a sidebar when the window is wide enough, a button and an overlay when not ---------------
+  // ---- outline: a landscape sidebar or a portrait popup ------------------------------------------------------
 
   const layoutStyle = getComputedStyle(main.parentElement);
   const sidebarMinWidth = parseFloat(layoutStyle.getPropertyValue('--document-width'))
     + 2 * parseFloat(layoutStyle.getPropertyValue('--outline-max-width'));
-  const wide = matchMedia(`(min-width: ${Math.max(config.tocMinWidth, sidebarMinWidth)}px)`);
-  let sidebarOpen = true;
+  const roomy = matchMedia(`(min-width: ${Math.max(config.tocMinWidth, sidebarMinWidth)}px)`);
+  const portrait = matchMedia('(orientation: portrait)');
+  let sidebarOpen;
+  new ResizeObserver(([entry]) => {
+    html.style.setProperty('--outline-width', `${entry.borderBoxSize[0].inlineSize}px`);
+    spy();
+  }).observe(nav, { box: 'border-box' });
   function setOutline(open) {
     if (!open && nav.contains(document.activeElement)) outlineBtn.focus({ preventScroll: true });
     nav.hidden = !open;
     outlineBtn.setAttribute('aria-expanded', String(open));
   }
   function layout() {
-    html.classList.toggle('narrow', !wide.matches);
-    setOutline(wide.matches && sidebarOpen);
+    html.classList.toggle('portrait', portrait.matches);
+    setOutline(!portrait.matches && (sidebarOpen ?? roomy.matches));
   }
-  wide.addEventListener('change', layout);
+  roomy.addEventListener('change', layout);
+  portrait.addEventListener('change', layout);
   layout();
   outlineBtn.addEventListener('click', () => {
     const open = nav.hidden;
-    if (wide.matches) sidebarOpen = open;
+    if (!portrait.matches) sidebarOpen = open;
     setOutline(open);
-    if (open && !wide.matches) outlineClose.focus({ preventScroll: true });
+    if (open && portrait.matches) outlineClose.focus({ preventScroll: true });
   });
   outlineClose.addEventListener('click', () => setOutline(false));
 
@@ -655,7 +661,7 @@
 
   document.addEventListener('click', (e) => {
     const t = e.target;
-    if (!wide.matches && !t.closest('#outline, #outline-btn, dialog')) setOutline(false);
+    if (portrait.matches && !t.closest('#outline, #outline-btn, dialog')) setOutline(false);
     const copyBtn = t.closest('button.copy');
     if (copyBtn) return void copyClick(copyBtn);
     const expandBtn = t.closest('button.expand');
@@ -682,7 +688,7 @@
         if (a.hash !== location.hash) history.pushState(null, '', a.hash);
         scrollToId(a.hash.slice(1));
       }
-      if (!wide.matches && nav.contains(a)) setOutline(false);
+      if (portrait.matches && nav.contains(a)) setOutline(false);
     }
   });
 
@@ -692,7 +698,7 @@
       if (overlay.keys(e)) e.preventDefault();
     } else if (e.key === 'Escape') {
       closeCandidates();
-      if (!wide.matches && !metadataDialog.open) setOutline(false);
+      if (portrait.matches && !metadataDialog.open) setOutline(false);
     }
   });
 
