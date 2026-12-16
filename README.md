@@ -121,6 +121,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   In landscape panes it is a right sidebar. The document shifts or narrows only if the open sidebar needs the space.
   The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
   In portrait panes the outline button opens a popup without resizing the document.
+  Visibility is remembered separately for landscape and portrait when you reopen the preview.
   The outline fits its labels up to 160 px at the right edge. The document's maximum content width is 1000 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
@@ -233,6 +234,7 @@ Every path starts with `/TOKEN/`.
 | `POST /api/resolve` | `{from, links}` → results in the resolver contract's shape |
 | `POST /api/follow` | `{on}` |
 | `POST /api/theme` | `{theme}` (`dark`, `light`, or `auto`) → save the preview theme |
+| `POST /api/outline` | `{layout, open}` (`landscape` or `portrait`, boolean) → save outline visibility |
 | `POST /api/copy` | `{text}` → Neovim's `+` register |
 | `POST /api/open` | `{url}` → `vim.ui.open` |
 | `POST /api/edit` | `{path}` → `:edit` in the current window |

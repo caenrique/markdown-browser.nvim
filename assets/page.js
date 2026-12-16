@@ -32,8 +32,9 @@
   window.__mermaidRenders = 0;
   window.__timings = [];
 
-  const post = (path, body) => fetch(path, {
+  const post = (path, body, keepalive = false) => fetch(path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    keepalive,
   });
 
   // One top-layer tooltip works for sticky tools, clipped code blocks, and dialogs.
@@ -558,7 +559,9 @@
     + 2 * parseFloat(layoutStyle.getPropertyValue('--outline-max-width'));
   const roomy = matchMedia(`(min-width: ${Math.max(config.tocMinWidth, sidebarMinWidth)}px)`);
   const portrait = matchMedia('(orientation: portrait)');
-  let sidebarOpen;
+  const outlinePrefs = config.outline;
+  const outlineSaveError = 'Could not save outline preference';
+  let outlineSave = Promise.resolve();
   new ResizeObserver(([entry]) => {
     html.style.setProperty('--outline-width', `${entry.borderBoxSize[0].inlineSize}px`);
     spy();
@@ -568,20 +571,29 @@
     nav.hidden = !open;
     outlineBtn.setAttribute('aria-expanded', String(open));
   }
+  function changeOutline(open) {
+    if (nav.hidden === !open) return;
+    setOutline(open);
+    const layout = portrait.matches ? 'portrait' : 'landscape';
+    outlinePrefs[layout] = open;
+    outlineSave = outlineSave.then(async () => {
+      if (!(await post('api/outline', { layout, open }, true)).ok) throw new Error(outlineSaveError);
+      if (statusEl.textContent === outlineSaveError) statusEl.textContent = '';
+    }).catch(() => { statusEl.textContent = outlineSaveError; });
+  }
   function layout() {
     html.classList.toggle('portrait', portrait.matches);
-    setOutline(!portrait.matches && (sidebarOpen ?? roomy.matches));
+    setOutline(portrait.matches ? outlinePrefs.portrait ?? false : outlinePrefs.landscape ?? roomy.matches);
   }
   roomy.addEventListener('change', layout);
   portrait.addEventListener('change', layout);
   layout();
   outlineBtn.addEventListener('click', () => {
     const open = nav.hidden;
-    if (!portrait.matches) sidebarOpen = open;
-    setOutline(open);
+    changeOutline(open);
     if (open && portrait.matches) outlineClose.focus({ preventScroll: true });
   });
-  outlineClose.addEventListener('click', () => setOutline(false));
+  outlineClose.addEventListener('click', () => changeOutline(false));
 
   // The section being read is the last h2 or h3 that has reached the area below the title.
   let spyQueued = false;
@@ -661,7 +673,7 @@
 
   document.addEventListener('click', (e) => {
     const t = e.target;
-    if (portrait.matches && !t.closest('#outline, #outline-btn, dialog')) setOutline(false);
+    if (portrait.matches && !t.closest('#outline, #outline-btn, dialog')) changeOutline(false);
     const copyBtn = t.closest('button.copy');
     if (copyBtn) return void copyClick(copyBtn);
     const expandBtn = t.closest('button.expand');
@@ -688,7 +700,7 @@
         if (a.hash !== location.hash) history.pushState(null, '', a.hash);
         scrollToId(a.hash.slice(1));
       }
-      if (portrait.matches && nav.contains(a)) setOutline(false);
+      if (portrait.matches && nav.contains(a)) changeOutline(false);
     }
   });
 
@@ -698,7 +710,7 @@
       if (overlay.keys(e)) e.preventDefault();
     } else if (e.key === 'Escape') {
       closeCandidates();
-      if (portrait.matches && !metadataDialog.open) setOutline(false);
+      if (portrait.matches && !metadataDialog.open) changeOutline(false);
     }
   });
 

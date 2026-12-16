@@ -88,6 +88,15 @@ end
 
 local theme_modes = { light = true, dark = true, auto = true }
 local function theme_path() return vim.fn.stdpath("state") .. "/markdown-browser-theme" end
+local function outline_path() return vim.fn.stdpath("state") .. "/markdown-browser-outline" end
+
+local function write_preference(path, value)
+  local ok, result = pcall(function()
+    vim.fn.mkdir(vim.fn.stdpath("state"), "p")
+    return vim.fn.writefile({ value }, path)
+  end)
+  return ok and result == 0
+end
 
 local function preferred_theme()
   local ok, lines = pcall(vim.fn.readfile, theme_path(), "", 1)
@@ -95,10 +104,21 @@ local function preferred_theme()
   return theme_modes[M.config.theme] and M.config.theme or "auto"
 end
 
+local function preferred_outline()
+  local ok, lines = pcall(vim.fn.readfile, outline_path(), "", 1)
+  local decoded, value = pcall(vim.json.decode, ok and lines[1] or "{}")
+  local outline = vim.empty_dict()
+  if decoded and type(value) == "table" then
+    if type(value.landscape) == "boolean" then outline.landscape = value.landscape end
+    if type(value.portrait) == "boolean" then outline.portrait = value.portrait end
+  end
+  return outline
+end
+
 local function html_escape(s) return (s:gsub("[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" })) end
 
-local function render_page(template, theme)
-  local config = vim.json.encode({ tocMinWidth = M.config.toc.min_width })
+local function render_page(template, theme, outline)
+  local config = vim.json.encode({ tocMinWidth = M.config.toc.min_width, outline = outline or preferred_outline() })
   return (template:gsub("__THEME__", theme):gsub("__CONFIG__", function() return html_escape(config) end))
 end
 
@@ -145,12 +165,21 @@ local function new_app(template)
       local s = S
       vim.schedule(function()
         if S ~= s then return end
-        local ok, result = pcall(function()
-          vim.fn.mkdir(vim.fn.stdpath("state"), "p")
-          return vim.fn.writefile({ mode }, theme_path())
-        end)
-        local saved = ok and result == 0
+        local saved = write_preference(theme_path(), mode)
         if saved then s.page = render_page(template, mode) end
+        cb(saved)
+      end)
+      return true
+    end,
+    outline = function(layout, open, cb)
+      if layout ~= "landscape" and layout ~= "portrait" then return false end
+      local s = S
+      vim.schedule(function()
+        if S ~= s then return end
+        local outline = preferred_outline()
+        outline[layout] = open
+        local saved = write_preference(outline_path(), vim.json.encode(outline))
+        if saved then s.page = render_page(template, preferred_theme(), outline) end
         cb(saved)
       end)
       return true
