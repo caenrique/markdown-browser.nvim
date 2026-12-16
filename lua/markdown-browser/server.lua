@@ -14,11 +14,14 @@ local STATUS = {
   [500] = "Internal Server Error", [501] = "Not Implemented",
 }
 
-local TYPES = {
-  html = "text/html; charset=utf-8", js = "text/javascript; charset=utf-8", css = "text/css; charset=utf-8",
-  json = "application/json", png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif",
-  svg = "image/svg+xml", webp = "image/webp", ico = "image/x-icon", pdf = "application/pdf",
-  mp4 = "video/mp4", webm = "video/webm", mp3 = "audio/mpeg", wav = "audio/wav",
+local TYPES = { html = "text/html; charset=utf-8", json = "application/json" }
+
+-- What /files may say a file is. Anything that could run in the page's origin (html, js, css) is
+-- plain text, and `nosniff` keeps the browser from guessing otherwise.
+local FILE_TYPES = {
+  png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp",
+  svg = "image/svg+xml", ico = "image/x-icon", pdf = "application/pdf", mp4 = "video/mp4",
+  webm = "video/webm", mp3 = "audio/mpeg", wav = "audio/wav",
 }
 
 -- Notes are untrusted HTML: the page may run only its own scripts; the diagram iframe is
@@ -201,8 +204,7 @@ function Server:serve(client, abs, ctype_of)
 end
 
 local function file_type(ext)
-  local t = TYPES[ext] or (ext == "md" or ext == "markdown") and "text/plain; charset=utf-8"
-    or ext == "html" and "text/plain; charset=utf-8" or "application/octet-stream"
+  local t = FILE_TYPES[ext] or "text/plain; charset=utf-8"
   return t, ext == "svg" and { ["Content-Security-Policy"] = SANDBOX_CSP } or nil
 end
 
