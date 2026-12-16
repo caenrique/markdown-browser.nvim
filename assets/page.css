@@ -61,7 +61,7 @@ nav li.l1 { margin-bottom:6px; font-weight:600; }
 nav li.l3 { padding-right:14px; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
 nav a:hover, nav a.current { color:var(--accent); }
-nav a.current { font-weight:600; }
+nav a.current { text-decoration:underline; text-underline-offset:2px; }
 #outline-close { display:none; }
 html:not(.portrait) #outline { max-width:min(var(--outline-max-width), 40%); }
 html.portrait #outline { z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
