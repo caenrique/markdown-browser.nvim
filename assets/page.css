@@ -45,7 +45,7 @@ html.stopped main > :not(#status) { opacity:.45; }
 #metadata-content pre { margin:0; white-space:pre-wrap; }
 
 /* The landscape sidebar reserves only the space needed beside the document. */
-.layout { --document-width:1064px; --outline-max-width:160px; }
+.layout { --document-width:964px; --outline-max-width:160px; }
 #outline {
   position:fixed; inset:var(--document-header-height) 0 auto auto;
   width:max-content; max-width:min(var(--outline-max-width), 100%);
@@ -71,7 +71,7 @@ html:not(.portrait) main {
   margin-inline-start:clamp(0px, (100% - var(--document-width)) / 2, var(--document-space) - var(--document-width));
 }
 @media (width < 1000px) {
-  main { padding:0 24px 16px; }
+  main { padding:0 clamp(24px, 50% - 450px, 32px) 16px; }
 }
 a { color:var(--accent); }
 

@@ -122,7 +122,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
   In portrait panes the outline button opens a popup without resizing the document.
   Visibility is remembered separately for landscape and portrait when you reopen the preview.
-  The outline fits its labels up to 160 px at the right edge. The document's maximum content width is 1000 px.
+  The outline fits its labels up to 160 px at the right edge. The document's maximum content width is 900 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
 - **Code blocks** show the fence language and highlight supported languages offline. Untagged or unsupported
