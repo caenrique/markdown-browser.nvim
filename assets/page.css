@@ -8,7 +8,7 @@
   :root[data-theme="auto"] { --fg:#f0f6fc; --muted:#9198a1; --bg:#0d1117; --surface:#151b23; --border:#3d444d; --accent:#4493f8; --syntax-keyword:#ff7b72; --syntax-string:#a5d6ff; --syntax-value:#79c0ff; --syntax-name:#d2a8ff; --inline-code:#656c7633; color-scheme:dark; }
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top:var(--document-header-height, 0px); }
+html { --document-header-height:0px; scroll-padding-top:var(--document-header-height); }
 [id] { scroll-margin-top:16px; }
 body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"; }
 
@@ -17,9 +17,9 @@ body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.5 -apple-sys
 .document-title { flex:1; min-width:0; margin-inline-end:8px; }
 .document-title h1 { margin:0; padding:0; border:0; }
 #status { color:var(--muted); font-size:12px; }
-#status:not(:empty) { padding:4px 16px; }
+#status:not(:empty) { padding:4px 0; }
 html.offline #status { color:#9a6700; }
-html.stopped main { opacity:.45; }
+html.stopped main > :not(#status) { opacity:.45; }
 .document-header > button, #outline-close, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
 .document-header > button:not([hidden]), html.narrow #outline-close { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
 .document-header > button { margin-top:5px; }
@@ -45,12 +45,11 @@ html.stopped main { opacity:.45; }
 #metadata-content pre { margin:0; white-space:pre-wrap; }
 
 /* outline: a column when the window is wide enough (page.js sets .narrow), an overlay otherwise */
-.layout { --outline-width:208px; --document-top-padding:24px; --outline-start:calc(var(--document-header-height, 0px) + var(--document-top-padding)); }
-html.narrow .layout { --document-top-padding:8px; }
+.layout { --outline-width:208px; }
 html:not(.narrow).outline-open .layout { display:grid; grid-template-columns:minmax(0, 1fr) var(--outline-width); }
 #outline {
-  position:sticky; top:var(--document-header-height, 0px); align-self:start; margin-top:var(--outline-start);
-  max-height:calc(100dvh - var(--outline-start)); overflow:auto; overflow-wrap:anywhere;
+  position:sticky; top:var(--document-header-height); align-self:start; margin-top:var(--document-header-height);
+  max-height:calc(100dvh - var(--document-header-height)); overflow:auto; overflow-wrap:anywhere;
   padding:8px 16px 12px; font-size:13px; text-align:right;
 }
 nav ul { list-style:none; margin:0; padding:0; }
@@ -60,12 +59,12 @@ nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; 
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { font-weight:600; }
 #outline-close { display:none; }
-html.narrow #outline { position:fixed; inset:var(--outline-start) 0 auto auto; width:min(var(--outline-width), 100%); margin-top:0; z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
+html.narrow #outline { position:fixed; inset:var(--document-header-height) 0 auto auto; width:min(var(--outline-width), 100%); margin-top:0; z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
 html.narrow #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
 html.narrow #outline-close:hover { border-color:var(--accent); }
-html.narrow main { padding:var(--document-top-padding) 16px 16px 24px; }
+html.narrow main { padding:0 16px 16px 24px; }
 
-main { inline-size:100%; max-inline-size:1064px; min-width:0; margin-inline:auto; padding:var(--document-top-padding) 32px 96px; overflow-wrap:break-word; }
+main { inline-size:100%; max-inline-size:1064px; min-width:0; margin-inline:auto; padding:0 32px 96px; overflow-wrap:break-word; }
 a { color:var(--accent); }
 
 /* README content: Primer Markdown's type scale and spacing. */

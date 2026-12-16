@@ -112,7 +112,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 ## The page
 
 - **Header**: the leading `#` heading serves as the title when it agrees with the front matter title (or none is set).
-  The title row stays at the top while scrolling, with the edit, theme, and outline buttons on its right.
+  The title row starts at the top and stays there while scrolling, with the edit, theme, and outline buttons on its right.
   **Open in Neovim** edits the file currently in the preview
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
