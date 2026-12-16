@@ -7,7 +7,7 @@ local M = {}
 local function candidates(dest, dir, root)
   local list, seen = {}, {}
   local function add(p)
-    p = vim.fs.normalize(p)
+    p = vim.fs.normalize(p, { expand_env = false })
     if not seen[p] then
       seen[p] = true
       list[#list + 1] = p
@@ -22,21 +22,27 @@ local function candidates(dest, dir, root)
   return list
 end
 
-local function first_file(list, i, cb)
-  uv.fs_stat(list[i], function(err, st)
-    if not err and st.type == "file" then return cb(list[i]) end
-    if i < #list then return first_file(list, i + 1, cb) end
-    cb(nil)
+local function first_file(list, i, root, cb)
+  local candidate = list[i]
+  if not candidate then return cb(nil) end
+  local function next_file() first_file(list, i + 1, root, cb) end
+  uv.fs_realpath(candidate, function(err, real)
+    if err or real:sub(1, #root) ~= root then return next_file() end
+    uv.fs_stat(real, function(stat_err, st)
+      if not stat_err and st.type == "file" then return cb(real) end
+      next_file()
+    end)
   end)
 end
 
 ---The resolver used when the user gives none: files named after the destination.
 function M.default(links, ctx, done)
   local dir = ctx.from and vim.fs.dirname(ctx.from) or ctx.root
+  local root = (uv.fs_realpath(ctx.root) or ctx.root):gsub("/$", "") .. "/"
   local results, left = {}, #links
   if left == 0 then return done(results) end
   for i, link in ipairs(links) do
-    first_file(candidates(link.dest, dir, ctx.root), 1, function(path)
+    first_file(candidates(link.dest, dir, ctx.root), 1, root, function(path)
       results[i] = path and { path = path } or { missing = true }
       left = left - 1
       if left == 0 then done(results) end

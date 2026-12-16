@@ -27,7 +27,7 @@ local FILE_TYPES = {
 -- Notes are untrusted HTML: the page may run only its own scripts; the diagram iframe is
 -- same-origin and loads nothing but the vendored mermaid.
 local PAGE_CSP = "default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline';"
-  .. " object-src 'none'; base-uri 'none'; form-action 'none'"
+  .. " object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 -- A served SVG opened on its own must not run its scripts in the page's origin.
 local SANDBOX_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
@@ -95,7 +95,7 @@ Server.__index = Server
 ---@field root fun(): string?                        real path of the shown document's root
 ---@field allowed fun(real: string): boolean         under the root, or returned by a resolver
 ---@field buffer_text fun(real: string, cb: fun(text: string?))
----@field resolve fun(from: string, links: table[], cb: fun(results: table[]))
+---@field resolve fun(from: string, links: table[], cb: fun(results: table[]?))
 ---@field follow fun(on: boolean)
 ---@field copy fun(text: string)
 ---@field open fun(url: string)
@@ -105,6 +105,7 @@ Server.__index = Server
 ---@return table? server
 ---@return string? err
 function M.start(opts)
+  if opts.host ~= "127.0.0.1" then return nil, "preview can only bind to 127.0.0.1" end
   local tcp = uv.new_tcp()
   local ok, err = tcp:bind(opts.host, opts.port)
   if not ok then
@@ -169,6 +170,7 @@ function Server:reply(client, status, body, ctype, headers)
     "Connection: close",
     "Cache-Control: no-store",
     "X-Content-Type-Options: nosniff",
+    "Referrer-Policy: no-referrer",
   }
   for k, v in pairs(headers or {}) do h[#h + 1] = k .. ": " .. v end
   -- Two buffers go out as one writev: a 5.7 MB asset is never copied into a joined string.
@@ -223,11 +225,15 @@ end
 local API = {}
 
 function API.resolve(self, client, body)
-  if type(body.from) ~= "string" or type(body.links) ~= "table" or #body.links > 1000 then return false end
-  for _, l in ipairs(body.links) do
-    if type(l) ~= "table" or type(l.dest) ~= "string" or #l.dest > 2000 then return false end
+  if type(body.from) ~= "string" or body.from:find("\0", 1, true) or type(body.links) ~= "table" or #body.links > 1000 then
+    return false
   end
-  self.app.resolve(body.from, body.links, function(results) self:json(client, 200, results) end)
+  for _, l in ipairs(body.links) do
+    if type(l) ~= "table" or type(l.dest) ~= "string" or #l.dest > 2000 or l.dest:find("\0", 1, true) then return false end
+  end
+  self.app.resolve(body.from, body.links, function(results)
+    if results then self:json(client, 200, results) else self:reply(client, 403, "unknown source document") end
+  end)
   return true
 end
 

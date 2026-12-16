@@ -115,7 +115,9 @@ end
 function M.reusable(handle, connected, since_ms)
   if connected then return true end
   if since_ms and since_ms < M.grace_ms then return true end
-  return handle ~= nil and handle.alive ~= nil and handle.alive() == true
+  if not (handle and type(handle.alive) == "function") then return false end
+  local ok, alive = pcall(handle.alive)
+  return ok and alive == true
 end
 
 return M

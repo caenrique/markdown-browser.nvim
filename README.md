@@ -164,7 +164,7 @@ takes more than 2 s leaves its links pending with the error in a tooltip. Paths 
 from the page even outside the root.
 
 **Default resolver** (`resolve = nil`): `<dir>/<dest>.md`, then `<root>/<dest>.md`, then (when `dest` already ends
-in `.md`) `<dir>/<dest>` and `<root>/<dest>`.
+in `.md`) `<dir>/<dest>` and `<root>/<dest>`. It ignores matches outside the root, including symlinks.
 
 ### Example: the notes CLI
 
@@ -202,13 +202,13 @@ require("markdown-browser").setup({
 
 ## Security
 
-- The server listens on `127.0.0.1` (the `host` option) on an OS-assigned port; every path starts with a random
-  128-bit token. A wrong token or `Host` header is a plain 404.
+- The server only listens on `127.0.0.1`, on an OS-assigned port by default. Every path starts with a random
+  128-bit token, which is not sent as a referrer. A wrong token or `Host` header is a plain 404.
 - `/files/REL` and `api/file` serve only files whose **real path** (after symlinks) is under the shown document's
   root or was returned by a resolver; `api/file` serves Markdown only, from the loaded buffer when there is one.
   HTML, JS and CSS are served as plain text, SVG with a sandboxing policy.
-- Notes may contain raw HTML. The page's Content Security Policy allows scripts only from the plugin's own assets
-  (no inline scripts or handlers), and the mermaid iframe is same-origin and loads nothing but mermaid.
+- Notes may contain formatting HTML. The preview removes embeds, forms, scripts and document metadata.
+  Content Security Policy blocks inline scripts and handlers. Only the plugin creates the Mermaid frame.
 - `api/open` passes only `http(s)` and `mailto` URLs to `vim.ui.open`.
 
 ## HTTP reference

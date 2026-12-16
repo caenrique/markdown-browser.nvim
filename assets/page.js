@@ -373,6 +373,8 @@
     const r = mdrender.render(doc.text, { titleHint: doc.title_hint });
     const tpl = document.createElement('template'); // inert: images do not load before they are rewritten
     tpl.innerHTML = r.html;
+    // Keep formatting HTML, but never let a note embed another document or change the preview page.
+    for (const el of tpl.content.querySelectorAll('script, iframe, frame, object, embed, meta, base, link, style, form')) el.remove();
     const ask = fixup(tpl.content, doc);
     main.replaceChildren(tpl.content);
     nav.innerHTML = r.nav;

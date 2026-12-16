@@ -244,6 +244,9 @@ T.test("resolve: the default resolver, and a user resolver whose paths become re
     srv = mb._state().server
     local file = path(srv, "api/file?path=" .. T.encode(outside))
     eq(T.request(srv, "GET", file).status, 403, "unknown paths stay private")
+    local forged = vim.json.encode({ from = outside, links = { { dest = "Secret" } } })
+    eq(T.request(srv, "POST", path(srv, "api/resolve"), { body = forged }).status, 403)
+    eq(#asked, 0, "an unknown source cannot reach the resolver")
     r = T.request(srv, "POST", path(srv, "api/resolve"), { body = vim.json.encode({ from = env.dir .. "/a.md", links = { { dest = "Secret", anchor = "h" } } }) })
     eq(vim.json.decode(r.body), { { path = outside, title = "The secret" } })
     eq(asked[1].links, { { dest = "Secret", anchor = "h" } })

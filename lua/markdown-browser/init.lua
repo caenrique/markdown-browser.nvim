@@ -62,7 +62,7 @@ end
 local function publish_doc(buf)
   if not (S and vim.api.nvim_buf_is_valid(buf)) then return end
   local doc = doc_of(buf)
-  S.buf, S.root = buf, doc.root
+  S.buf, S.path, S.root = buf, doc.path, doc.root
   S.root_real = uv.fs_realpath(doc.root) or doc.root
   S.server:publish("doc", doc)
 end
@@ -77,18 +77,20 @@ end
 
 local function inside(root, p) return p == root or p:sub(1, #root + 1) == root .. "/" end
 
-local function allow(path)
+local function allowed(s, real)
+  return s ~= nil and (s.allow[real] or (s.root_real ~= nil and inside(s.root_real, real))) or false
+end
+
+local function allow(s, path)
   local real = type(path) == "string" and uv.fs_realpath(path)
-  if real then S.allow[real] = true end
+  if real then s.allow[real] = true end
 end
 
 local function new_app()
   return {
     page = function() return S and S.page or "" end,
     root = function() return S and S.root_real end,
-    allowed = function(real)
-      return S ~= nil and (S.allow[real] or (S.root_real ~= nil and inside(S.root_real, real))) or false
-    end,
+    allowed = function(real) return allowed(S, real) end,
     buffer_text = function(real, cb)
       vim.schedule(function()
         for _, b in ipairs(vim.api.nvim_list_bufs()) do
@@ -101,14 +103,21 @@ local function new_app()
       end)
     end,
     resolve = function(from, links, cb)
+      local s = S
       vim.schedule(function()
-        if not S then return end
-        local ctx = { from = from ~= "" and from or nil, root = from ~= "" and root_of(from) or S.root }
-        S.resolver:ask(ctx, links, function(results)
-          if not S then return end
+        if not s or S ~= s then return end
+        local root = s.root
+        if from ~= s.path then
+          local real = from:sub(1, 1) == "/" and uv.fs_realpath(from)
+          if not real or not allowed(s, real) then return cb(nil) end
+          from, root = real, root_of(real)
+        end
+        local ctx = { from = from ~= "" and from or nil, root = root }
+        s.resolver:ask(ctx, links, function(results)
+          if S ~= s then return end
           for _, r in ipairs(results) do
-            allow(r.path)
-            for _, c in ipairs(r.candidates or {}) do allow(c.path) end
+            allow(s, r.path)
+            for _, c in ipairs(r.candidates or {}) do allow(s, c.path) end
           end
           cb(results)
         end)
@@ -249,10 +258,11 @@ local function ensure_page(buf)
     return
   end
   if S.handle and S.handle.close then pcall(S.handle.close) end
-  S.handle, S.opened_at = nil, now_ms()
+  S.handle, S.opened_at = nil, nil
   local path = path_of(buf)
   local ok, handle = pcall(S.opener, S.server.url, { buf = buf, path = path ~= "" and path or nil })
   if not ok then return warn("the opener failed: " .. tostring(handle), vim.log.levels.ERROR) end
+  S.opened_at = now_ms()
   S.handle = type(handle) == "table" and handle or nil
 end
 
