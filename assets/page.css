@@ -45,8 +45,8 @@ html.stopped main > :not(#status) { opacity:.45; }
 #metadata-content pre { margin:0; white-space:pre-wrap; }
 
 /* outline: a column when the window is wide enough (page.js sets .narrow), an overlay otherwise */
-.layout { --outline-width:208px; }
-html:not(.narrow).outline-open .layout { display:grid; grid-template-columns:minmax(0, 1fr) var(--outline-width); }
+.layout { --document-width:1064px; --outline-max-width:160px; }
+html:not(.narrow).outline-open .layout { display:grid; justify-content:center; grid-template-columns:minmax(0, var(--document-width)) fit-content(var(--outline-max-width)); }
 #outline {
   position:sticky; top:var(--document-header-height); align-self:start; margin-top:var(--document-header-height);
   max-height:calc(100dvh - var(--document-header-height)); overflow:auto; overflow-wrap:anywhere;
@@ -59,12 +59,12 @@ nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; 
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { font-weight:600; }
 #outline-close { display:none; }
-html.narrow #outline { position:fixed; inset:var(--document-header-height) 0 auto auto; width:min(var(--outline-width), 100%); margin-top:0; z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
+html.narrow #outline { position:fixed; inset:var(--document-header-height) 0 auto auto; width:max-content; max-width:min(var(--outline-max-width), 100%); margin-top:0; z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
 html.narrow #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
 html.narrow #outline-close:hover { border-color:var(--accent); }
 html.narrow main { padding:0 16px 16px 24px; }
 
-main { inline-size:100%; max-inline-size:1064px; min-width:0; margin-inline:auto; padding:0 32px 96px; overflow-wrap:break-word; }
+main { inline-size:100%; max-inline-size:var(--document-width); min-width:0; margin-inline:auto; padding:0 32px 96px; overflow-wrap:break-word; }
 a { color:var(--accent); }
 
 /* README content: Primer Markdown's type scale and spacing. */
