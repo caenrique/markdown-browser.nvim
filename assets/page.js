@@ -3,9 +3,10 @@
   const $ = (id) => document.getElementById(id);
   const html = document.documentElement;
   const main = document.querySelector('main');
+  const header = main.querySelector('.document-header');
   const content = main.querySelector('.document-content');
   const nav = $('outline');
-  const titleEl = main.querySelector('.document-title');
+  const titleEl = header.querySelector('.document-title');
   const statusEl = $('status');
   const outlineBtn = $('outline-btn');
   const outlineClose = $('outline-close');
@@ -466,13 +467,24 @@
     requestAnimationFrame(() => { timing.paintAt = Date.now(); });
   }
 
+  function syncHeaderScrollPadding() {
+    html.style.scrollPaddingTop = `${header.offsetHeight}px`;
+  }
+  new ResizeObserver(syncHeaderScrollPadding).observe(header);
+
   function scrollToId(hash) {
     let id = hash;
     try { id = decodeURIComponent(hash); } catch { /* use it as written */ }
-    document.getElementById(id)?.scrollIntoView();
+    const target = document.getElementById(id);
+    if (target === main || titleEl.contains(target)) {
+      scrollTo(0, 0);
+    } else if (target) {
+      syncHeaderScrollPadding();
+      target.scrollIntoView();
+    }
   }
 
-  // The cursor line picks the last block that starts at or above it; it lands a third down the window.
+  // The cursor line picks the last block that starts at or above it, clear of the sticky title.
   function follow(line) {
     if (!shown || !editor || shown.fromLink || shown.path !== editor.path) return;
     let best;
@@ -481,7 +493,9 @@
       const n = Number(el.dataset.line);
       if (n <= line && n >= bestLine) { best = el; bestLine = n; }
     }
-    scrollTo({ top: best ? best.getBoundingClientRect().top + scrollY - innerHeight / 3 : 0, behavior: 'instant' });
+    const inset = Math.max(innerHeight / 3, header.offsetHeight + 16);
+    const top = best && !header.contains(best) ? best.getBoundingClientRect().top + scrollY - inset : 0;
+    scrollTo({ top, behavior: 'instant' });
   }
 
   async function fetchDoc(path) {
@@ -561,16 +575,17 @@
   });
   outlineClose.addEventListener('click', () => setOutline(false));
 
-  // The section being read is the last h2 or h3 that has reached the top.
+  // The section being read is the last h2 or h3 that has reached the area below the title.
   let spyQueued = false;
   function spy() {
     if (spyQueued) return;
     spyQueued = true;
     requestAnimationFrame(() => {
       spyQueued = false;
+      const top = header.offsetHeight + 32;
       let cur;
       for (const h of main.querySelectorAll('h2[id], h3[id]')) {
-        if (h.getBoundingClientRect().top > 32) break;
+        if (h.getBoundingClientRect().top > top) break;
         cur = h;
       }
       nav.querySelector('.current')?.classList.remove('current');
