@@ -111,7 +111,8 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 
 ## The page
 
-- **Header**: use the outline, edit, and theme icons. **Open in Neovim** edits the file currently in the preview
+- **Header**: the title appears in the top bar, without repeating a matching leading `#` heading in the body.
+  Use the outline, edit, and theme icons. **Open in Neovim** edits the file currently in the preview
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
 - **Outline**: the document title (back to the top), followed by h2 and h3 headings. The icon toggles it at any width.
@@ -125,7 +126,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 - **Mermaid** diagrams are drawn at natural size in an isolated iframe to preserve label spacing, then scaled
   down to fit the preview width. **Expand** opens the zoomable overlay: wheel or pinch zooms around the pointer,
   drag pans, `+` `-` `0` (fit) and the buttons work, and `Esc` closes. Invalid diagrams show Mermaid's error.
-- **Front matter**: `title` names the page; a calendar date (`created_at`) and tag pills share one muted line below the heading.
+- **Front matter**: `title` names the page; a calendar date (`created_at`) and tag pills share one muted line above the body.
   The button at the right end of the line opens a table of all fields.
 - GitHub-flavoured Markdown: tables, task lists, strikethrough, autolinks, footnotes, GitHub-style heading ids,
   and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.

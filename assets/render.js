@@ -35,7 +35,15 @@
       t[i].meta = label;
       const level = Number(t[i].tag.slice(1));
       if (level === 2 || level === 3) state.env.outline.push({ level, slug, label });
-      if (level === 1 && state.env.h1 === undefined) state.env.h1 = label;
+      if (level === 1 && state.env.h1 === undefined) {
+        state.env.h1 = label;
+        if (i === 0 && label && (!state.env.title || state.env.title === label)) {
+          // The title moves to the bar, but existing links and cursor following still need its target.
+          const anchor = new state.Token('html_block', '', 0);
+          anchor.content = `<div class="title-anchor" id="${esc(slug)}" data-line="${t[i].map[0] + 1}"></div>\n`;
+          t.splice(i, 3, anchor);
+        }
+      }
     }
   });
 
@@ -183,10 +191,10 @@
       } catch { /* Leave unparseable front matter available in the dialog. */ }
       text = '\n'.repeat(fm[0].split('\n').length - 1) + text.slice(fm[0].length);
     }
-    const env = { outline: [], wikilinks: [] };
-    let html = md.render(text, env);
+    const env = { outline: [], wikilinks: [], title: String(meta?.title || '') };
+    const html = md.render(text, env);
 
-    const title = String(meta?.title || env.h1 || titleHint);
+    const title = String(env.title || env.h1 || titleHint);
     const rawTags = Array.isArray(meta?.tags) ? meta.tags : [meta?.tags];
     const tags = rawTags.filter(nonempty).map((tag) => `<li>${esc(tag)}</li>`).join('');
     const created = meta?.created_at instanceof Date ? meta.created_at.toISOString() : meta?.created_at;
@@ -196,13 +204,11 @@
     const summary = (date ? `<span class="frontmatter-created" role="group" aria-label="Created" title="Created">${calendar}${date}</span>` : '')
       + (tags ? `<ul class="frontmatter-tags" role="list" aria-label="Tags">${tags}</ul>` : '');
     const line = source ? `<div class="frontmatter" data-line="1">${summary}${metadataButton}</div>` : '';
-    if (/<\/h1>/.test(html)) html = html.replace(/<\/h1>/, () => `</h1>\n${line}`);
-    else html = `<h1 data-line="1">${esc(title)}</h1>\n${line}${html}`;
 
     const nav = `<ul><li class="l1"><a href="#document:top">${esc(title)}</a></li>` + env.outline
       .map((h) => `<li class="l${h.level}"><a href="#${esc(h.slug)}">${esc(h.label)}</a></li>`)
       .join('') + '</ul>';
-    return { title, html, nav, frontmatter: metadataTable(meta, source) };
+    return { title, html: line + html, nav, frontmatter: metadataTable(meta, source) };
   }
 
   window.mdrender = { render, slugify };

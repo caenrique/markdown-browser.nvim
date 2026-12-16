@@ -13,7 +13,7 @@ body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.5 -apple-sys
 
 /* header */
 #bar { position:sticky; top:0; z-index:10; height:44px; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--bg); border-bottom:1px solid var(--border); font-size:14px; }
-#title { flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#title { flex:1; min-width:0; margin:0; font:inherit; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #status { color:var(--muted); font-size:12px; }
 #status:not(:empty) { padding:4px 16px; }
 html.offline #status { color:#9a6700; }
@@ -57,7 +57,7 @@ main { inline-size:100%; max-inline-size:1064px; min-width:0; margin-inline:auto
 a { color:var(--accent); }
 
 /* README content: Primer Markdown's type scale and spacing. */
-main > :first-child { margin-top:0; }
+main > :first-child, main > .title-anchor + * { margin-top:0; }
 main > :last-child { margin-bottom:0; }
 main a[href]:not(.wikilink) { text-decoration:none; }
 main a[href]:not(.wikilink):hover { text-decoration:underline; }
