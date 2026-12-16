@@ -126,6 +126,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   Extra space above each h2 groups its subheadings, with all labels aligned to the same right edge.
   The outline scrolls independently if its entries don't fit.
   An h2 gets a padded, subtle background when it or one of its h3s is current. Only the current section is underlined.
+  The outline keeps the highlighted h2 in view, pinning it at the top while reading a group too tall to fit.
   In landscape panes it is a right sidebar aligned with the document title. The document shifts or narrows only if the open sidebar needs the space.
   The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
   In portrait panes the outline button opens a popup below the title without resizing the document.
@@ -272,7 +273,7 @@ They cover request parsing (partial reads, bodies), token and Host rejection, re
 batching, dedupe, cache expiry and timeout, opener expansion, the Rex presets and their fallback, handles, the
 reuse rule, and the plugin wired to a real server and event stream.
 
-The browser regression uses real Neovim and Chromium to exercise navigation races and checkbox edits.
+The browser regressions use real Neovim and Chromium to exercise navigation races, checkbox edits, and outline scrolling.
 Playwright is only a development dependency; it isn't needed to run the plugin:
 
 ```sh

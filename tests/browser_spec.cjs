@@ -126,3 +126,64 @@ test('linked navigation honors the latest intent and task edits stay in Neovim',
   await lua(`require('markdown-browser').open()`);
   await heading('Other').waitFor();
 });
+
+test('outline keeps the current group heading visible', { timeout: 15_000 }, async (t) => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'mb-outline-')));
+  const path = join(dir, 'outline.md');
+  const headings = ['# Outline', '### Orphan subheading', '## Compact', '### Compact child', '## Tall',
+    ...Array.from({ length: 28 }, (_, i) => `### Child ${i + 1}`), '## Standalone'];
+  await writeFile(path, headings.join(`\n\n${'Paragraph.\n\n'.repeat(18)}`) + `\n\n${'Paragraph.\n\n'.repeat(18)}`);
+  const nvim = spawn('nvim', ['--headless', '-u', 'NONE', '-i', 'NONE',
+    '--cmd', `lua vim.opt.rtp:prepend(${quote(join(__dirname, '..'))})`, '--cmd', 'filetype on',
+    path, '-c', `lua local mb = require('markdown-browser'); mb.setup({
+      open = function(url) io.stdout:write(url .. '\\n'); io.stdout:flush() end
+    }); mb.open()`.replaceAll('\n', ' ')], { cwd: dir, env: { ...process.env, XDG_STATE_HOME: join(dir, 'state') }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const exited = once(nvim, 'exit');
+  let browser;
+  t.after(async () => {
+    try { await browser?.close(); } finally {
+      nvim.kill();
+      await exited;
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  const [url] = await once(createInterface({ input: nvim.stdout }), 'line', { signal: AbortSignal.timeout(5000) });
+  browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1460, height: 480 } });
+  page.setDefaultTimeout(4000);
+  const list = page.locator('#outline .outline-links');
+  const link = (id) => list.locator(`a[href="#${id}"]`);
+  const go = async (id) => {
+    await page.locator(`main #${id}`).evaluate((el) => el.scrollIntoView());
+    await list.locator(`a.current[href="#${id}"]`).waitFor();
+  };
+  const assertVisible = async (parent, child = parent, pinned = false) => {
+    const view = await list.boundingBox();
+    const h2 = await link(parent).boundingBox();
+    const active = await link(child).boundingBox();
+    assert.ok(h2.y >= view.y - 1, `${parent} is clipped at the top`);
+    assert.ok(active.y + active.height <= view.y + view.height + 1, `${child} is clipped at the bottom`);
+    if (child !== parent) assert.ok(active.y >= h2.y + h2.height - 1, `${child} is covered by ${parent}`);
+    assert.equal(await link(parent).evaluate((a) => getComputedStyle(a).position), pinned ? 'sticky' : 'static');
+    if (pinned) assert.ok(Math.abs(h2.y - view.y) <= 1, `${parent} is at y=${h2.y}, expected it pinned at y=${view.y}`);
+  };
+  await page.goto(url);
+  await link('compact').waitFor();
+  await link('compact').evaluate((a) => {
+    const list = a.closest('.outline-links');
+    list.scrollTop += a.getBoundingClientRect().top - list.getBoundingClientRect().top + 8;
+  });
+  await go('compact-child');
+  await assertVisible('compact', 'compact-child');
+  await go('child-28');
+  await assertVisible('tall', 'child-28', true);
+  await go('standalone');
+  await assertVisible('standalone');
+
+  await page.setViewportSize({ width: 420, height: 520 });
+  await page.locator('#outline-btn').click();
+  await go('child-28');
+  await assertVisible('tall', 'child-28', true);
+  const close = await page.locator('#outline-close').boundingBox();
+  assert.ok(close.y + close.height <= (await list.boundingBox()).y);
+});

@@ -52,28 +52,29 @@ html.stopped main > :not(#status) { opacity:.45; }
 #outline {
   position:fixed; inset:var(--document-header-height) 0 auto auto;
   width:max-content; max-width:min(var(--outline-max-width), 100%);
-  max-height:calc(100dvh - var(--document-header-height)); overflow:auto; overflow-wrap:anywhere;
-  padding:8px 16px 12px; font-size:13px; text-align:right;
+  max-height:calc(100dvh - var(--document-header-height)); font-size:13px; text-align:right;
 }
+#outline:not([hidden]) { display:flex; flex-direction:column; }
+.outline-links { overflow:auto; overflow-wrap:anywhere; margin-top:8px; padding:0 16px 12px; }
 nav ul { list-style:none; margin:0; padding:0; }
 nav li.l1 { font-size:1.1em; font-weight:600; }
-nav li.l2 { margin-top:6px; font-weight:600; }
+nav li.l2 { margin-top:6px; }
 nav li.l3 { font-size:.92em; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
 nav :where(.l1) > a { color:var(--fg); }
-nav :where(.l2) > a { color:color-mix(in srgb, var(--fg) 45%, var(--muted)); }
-/* An active H3 belongs to the nearest preceding H2. */
+nav :where(.l2) > a { font-weight:600; color:color-mix(in srgb, var(--fg) 45%, var(--muted)); }
 nav :where(.l2) > a.current,
-nav :where(.l2:has(~ .l3 > a.current):not(:has(~ .l2 ~ .l3 > a.current))) > a {
+nav :where(.l2:has(.l3 > a.current)) > a {
   margin-inline:-6px; padding-inline:6px;
-  background-color:color-mix(in srgb, var(--muted) 9%, transparent); border-radius:4px;
+  background-color:color-mix(in srgb, var(--muted) 9%, var(--bg)); border-radius:4px;
 }
+nav .l2.sticky > a { position:sticky; top:0; z-index:1; }
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { text-decoration:underline; text-underline-offset:2px; }
 #outline-close { display:none; }
 html:not(.portrait) #outline { top:0; max-height:100dvh; max-width:min(var(--outline-max-width), 40%); }
 html.portrait #outline { z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
-html.portrait #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
+html.portrait #outline-close { margin:8px 16px 0 auto; background:var(--bg); }
 html.portrait #outline-close:hover { border-color:var(--accent); }
 
 main { inline-size:100%; max-inline-size:var(--document-width); min-width:0; margin-inline:auto; padding:0 var(--document-gutter) 96px; overflow-wrap:break-word; }

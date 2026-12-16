@@ -202,9 +202,24 @@
       + (tags ? `<ul class="frontmatter-tags" role="list" aria-label="Tags">${tags}</ul>` : '');
     const line = source ? `<div class="frontmatter" data-line="1">${summary}${metadataButton}</div>` : '';
 
-    const nav = `<ul><li class="l1"><a href="#document:top">${esc(title)}</a></li>` + env.outline
-      .map((h) => `<li class="l${h.level}"><a href="#${esc(h.slug)}">${esc(h.label)}</a></li>`)
-      .join('') + '</ul>';
+    let nav = `<ul><li class="l1"><a href="#document:top">${esc(title)}</a></li>`;
+    const outlineLink = (h) => `<a href="#${esc(h.slug)}">${esc(h.label)}</a>`;
+    const subheading = (h) => `<li class="l3">${outlineLink(h)}</li>`;
+    for (let i = 0; i < env.outline.length;) {
+      const h = env.outline[i++];
+      if (h.level === 3) {
+        nav += subheading(h);
+        continue;
+      }
+      nav += `<li class="l2">${outlineLink(h)}`;
+      if (env.outline[i]?.level === 3) {
+        nav += '<ul>';
+        while (env.outline[i]?.level === 3) nav += subheading(env.outline[i++]);
+        nav += '</ul>';
+      }
+      nav += '</li>';
+    }
+    nav += '</ul>';
     return { title, headingId: env.headingId, html: line + html, nav, frontmatter: metadataTable(meta, source) };
   }
 

@@ -6,6 +6,7 @@
   const header = main.querySelector('.document-header');
   const content = main.querySelector('.document-content');
   const nav = $('outline');
+  const outlineLinks = nav.querySelector('.outline-links');
   const titleEl = header.querySelector('.document-title');
   const statusEl = $('status');
   const outlineBtn = $('outline-btn');
@@ -493,7 +494,7 @@
     titleEl.replaceChildren(heading);
     content.replaceChildren(tpl.content);
     if (taskLine) content.querySelector(`input[data-task-line="${CSS.escape(taskLine)}"]`)?.focus({ preventScroll: true });
-    nav.querySelector('.outline-links').innerHTML = r.nav;
+    outlineLinks.innerHTML = r.nav;
     shown = { ...doc, title: r.title };
     document.title = r.title;
     editBtn.hidden = !doc.path;
@@ -655,6 +656,7 @@
     spyQueued = true;
     requestAnimationFrame(() => {
       spyQueued = false;
+      if (nav.hidden) return;
       const top = header.offsetHeight + 32;
       let cur;
       for (const h of main.querySelectorAll('h2[id], h3[id]')) {
@@ -665,9 +667,28 @@
       const a = nav.querySelector(`a[href="#${CSS.escape(cur?.id ?? main.id)}"]`);
       if (!a) return;
       a.classList.add('current');
-      const nr = nav.getBoundingClientRect();
+
+      const view = outlineLinks.getBoundingClientRect();
+      const group = a.closest('.l2');
+      const groupBox = group?.getBoundingClientRect();
+      const pin = groupBox && groupBox.height > view.height ? group : null;
+      const pinned = outlineLinks.querySelector('.l2.sticky');
+      if (pinned !== pin) {
+        pinned?.classList.remove('sticky');
+        pin?.classList.add('sticky');
+      }
+
       const ar = a.getBoundingClientRect();
-      if (ar.top < nr.top + 8 || ar.bottom > nr.bottom - 8) nav.scrollTop += ar.top - nr.top - nr.height / 3;
+      let start = ar.top, end = ar.bottom;
+      if (group) {
+        const heading = group.firstElementChild;
+        const height = heading.getBoundingClientRect().height;
+        start = pin && a !== heading ? ar.top - height : groupBox.top;
+        if (a === heading) end = start + height;
+      }
+      // If the whole span cannot fit, keep its top (the heading) in view.
+      const dy = Math.min(start - view.top, Math.max(0, end - view.bottom));
+      if (dy) outlineLinks.scrollTop += dy;
     });
   }
   addEventListener('scroll', spy, { passive: true });
