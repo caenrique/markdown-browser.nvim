@@ -11,8 +11,8 @@ Preview any Markdown buffer in a browser, live, with wikilinks resolved by a fun
 - Nothing to install besides the plugin: the server runs inside Neovim (`vim.uv`), the page renders in the browser
   with vendored markdown-it, Highlight.js and Mermaid. No CDN, no Node, no build step.
 
-Requires Neovim 0.10 or later and a browser. Developed on macOS; nothing in it is macOS-specific besides the
-default opener, which needs Rex and `terminal-browser` (use `open = "system"` elsewhere).
+Requires Neovim 0.10 or later and a browser. The default opens the system browser. The optional
+Rex openers need Rex and `terminal-browser`.
 
 ## Install
 
@@ -31,6 +31,7 @@ Any plugin manager works: the plugin is `lua/`, `plugin/` and `assets/` (about 6
 
 ```vim
 :MarkdownBrowser            " start the server, show this buffer, open the page
+:MarkdownBrowser open rex_tab " open this preview in a Rex tab instead
 :MarkdownBrowser follow off " keep the page on this document while you switch buffers
 :MarkdownBrowser stop       " close the page, stop the server
 ```
@@ -41,7 +42,7 @@ Any plugin manager works: the plugin is `lua/`, `plugin/` and `assets/` (about 6
 
 ```lua
 require("markdown-browser").setup({
-  open = "rex_split",  -- "rex_split" | "rex_tab" | "system" | { "cmd", "{url}" } | "cmd {url}" | function(url, ctx) return handle end
+  open = "system",     -- "system" | "rex_split" | "rex_tab" | { "cmd", "{url}" } | "cmd {url}" | function(url, ctx) return handle end
   follow = true,       -- show the current Markdown buffer; false keeps the page on its document
   resolve = nil,       -- function(links, ctx, done); nil = the default resolver
   filetypes = { "markdown" },
@@ -58,7 +59,8 @@ require("markdown-browser").setup({
 
 | Command | Lua | Does |
 |---|---|---|
-| `:MarkdownBrowser` | `require("markdown-browser").open()` | Start the server if needed, show the current buffer, open the page unless one is open. |
+| `:MarkdownBrowser` | `require("markdown-browser").open()` | Preview the current buffer using the configured opener. |
+| `:MarkdownBrowser open system\|rex_split\|rex_tab` | `.open("rex_tab")` | Choose an opener for this call without changing setup. |
 | `:MarkdownBrowser stop` | `.stop()` | Close the opener's handle, tell every page to close, stop the server. Also runs on `VimLeavePre`. |
 | `:MarkdownBrowser follow on\|off\|toggle` | `.follow(bool?)` | Set follow mode; no argument toggles. Before the server runs it sets the starting value. |
 | `:MarkdownBrowser url` | `.url()` | Print the page URL (it contains a random token). |
@@ -84,6 +86,9 @@ require("markdown-browser").setup({
 | `function(url, ctx)` | Anything else. `ctx = { buf = BUFNR, path = PATH? }`. |
 
 Without `REX_BLOCK` (not inside Rex) the Rex presets warn and fall back to `system`.
+Changing the opener stops the existing preview before opening the new one. Repeating the same opener
+reuses its preview when available. A plain `:MarkdownBrowser` always chooses the configured opener.
+The plugin can close a Rex preview it opened, but an ordinary browser tab may stay open with “Preview stopped”.
 
 ### Handles
 
@@ -93,7 +98,7 @@ An opener function returns a **handle** or `nil`. Every field is optional:
 |---|---|
 | `alive(): boolean` | Is the page still showing? Asked when nothing else says so (see the reuse rule). |
 | `focus()` | Called when `:MarkdownBrowser` reuses the page. |
-| `close()` | Called on `:MarkdownBrowser stop`, on `VimLeavePre`, and before a dead handle is replaced. |
+| `close()` | Called on `:MarkdownBrowser stop`, on `VimLeavePre`, and before the handle is replaced. |
 
 Built in: `rex_split` and `rex_tab` return `alive` = `rex block ls --json` lists the pane, `focus` = `rex focus PANE`,
 `close` = `rex block close PANE`. A template keeps its `vim.system` object: `alive` = the process is still

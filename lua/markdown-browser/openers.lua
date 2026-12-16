@@ -96,6 +96,9 @@ local PRESETS = {
   system = system_open,
 }
 
+M.presets = vim.tbl_keys(PRESETS)
+table.sort(M.presets)
+
 ---@param spec string|string[]|function  the `open` option
 ---@return fun(url: string, ctx: { buf: integer, path?: string }): table?
 function M.build(spec)

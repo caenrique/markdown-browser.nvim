@@ -3,6 +3,7 @@ local T = require("helpers")
 local mb = require("markdown-browser")
 local openers = require("markdown-browser.openers")
 local eq = T.eq
+local default_open = mb.config.open
 
 local function path(srv, p) return "/" .. srv.token .. "/" .. p end
 
@@ -58,6 +59,43 @@ T.test("open: starts the server, publishes the buffer, opens the page once", fun
     eq(#env.opened, 1, "the second preview reuses the page")
     s.close()
   end)
+end)
+
+T.test("open: command switches opener even when a page is connected and keeps the configured default", function()
+  local real_open, real_system, real_block = vim.ui.open, vim.system, vim.env.REX_BLOCK
+  local opened, commands = {}, {}
+  vim.env.REX_BLOCK = "block:editor"
+  vim.ui.open = function(url) opened[#opened + 1] = url end
+  vim.system = function(args)
+    commands[#commands + 1] = args
+    return { wait = function() return { code = 0, stdout = '{"block_ids":["block:preview"]}' } end }
+  end
+  local ok, err = pcall(plugin, { open = default_open }, function(env)
+    vim.cmd.edit(env.dir .. "/a.md")
+    vim.cmd("MarkdownBrowser")
+    local first = mb._state().server
+    eq(opened, { first.url })
+    local s = T.stream(first)
+    T.wait(function() return s.last("doc") ~= nil end)
+    vim.cmd("MarkdownBrowser follow off")
+
+    vim.cmd("MarkdownBrowser open rex_tab")
+    local second = mb._state().server
+    assert(second.url ~= first.url)
+    T.wait(function() return s.closed and s.last("close") ~= nil end)
+    eq(commands[1][2], "window")
+    eq(commands[1][#commands[1]], second.url)
+    eq(mb._state().follow, false)
+
+    vim.cmd("MarkdownBrowser open rex_tab")
+    eq(mb._state().server.url, second.url)
+    eq(commands[2], { "rex", "focus", "block:preview" })
+    vim.cmd("MarkdownBrowser")
+    eq(commands[3], { "rex", "block", "close", "block:preview" })
+    eq(opened, { first.url, mb._state().server.url })
+  end)
+  vim.ui.open, vim.system, vim.env.REX_BLOCK = real_open, real_system, real_block
+  assert(ok, err)
 end)
 
 T.test("theme: saved mode survives a preview restart and invalid modes are rejected", function()
@@ -441,15 +479,20 @@ T.test("setup: a bad opener is refused at once", function()
 end)
 
 T.test("command: completion and bad arguments", function()
-  eq(vim.fn.getcompletion("MarkdownBrowser ", "cmdline"), { "follow", "stop", "url" })
+  eq(vim.fn.getcompletion("MarkdownBrowser ", "cmdline"), { "follow", "open", "stop", "url" })
   eq(vim.fn.getcompletion("MarkdownBrowser s", "cmdline"), { "stop" })
   eq(vim.fn.getcompletion("MarkdownBrowser follow ", "cmdline"), { "on", "off", "toggle" })
   eq(vim.fn.getcompletion("MarkdownBrowser follow o", "cmdline"), { "on", "off" })
+  eq(vim.fn.getcompletion("MarkdownBrowser open ", "cmdline"), { "rex_split", "rex_tab", "system" })
+  eq(vim.fn.getcompletion("MarkdownBrowser open rex_s", "cmdline"), { "rex_split" })
   local real, msgs = vim.notify, {}
   vim.notify = function(msg) msgs[#msgs + 1] = msg end
   vim.cmd("MarkdownBrowser bogus")
   vim.cmd("MarkdownBrowser follow sideways")
+  vim.cmd("MarkdownBrowser open")
+  vim.cmd("MarkdownBrowser open bogus")
+  vim.cmd("MarkdownBrowser open system extra")
   vim.notify = real
-  eq(#msgs, 2)
+  eq(#msgs, 5)
   eq(mb._state(), nil, "a bad command must not start anything")
 end)

@@ -8,7 +8,7 @@ local M = {}
 
 ---@class MarkdownBrowserConfig
 M.config = {
-  open = "rex_split", -- "rex_split" | "rex_tab" | "system" | { "cmd", "{url}" } | function(url, ctx) return handle end
+  open = "system", -- "system" | "rex_split" | "rex_tab" | { "cmd", "{url}" } | function(url, ctx) return handle end
   follow = true, -- show the current Markdown buffer; false keeps the page on its document
   resolve = nil, -- function(links, ctx, done); nil = the default resolver
   filetypes = { "markdown" },
@@ -365,15 +365,21 @@ local function on_write(ev)
   S.server:publish("forget", {})
 end
 
-local function start()
-  if S then return true end
+local function start(spec)
+  if S and S.open_spec == spec then return true end
+  local opener = openers.build(spec)
+  local follow = M.config.follow
+  if S then
+    follow = S.follow
+    M.stop() -- the old page must not count as a client of the new opener
+  end
   local token = ""
   for _, b in ipairs({ uv.random(16):byte(1, 16) }) do token = token .. ("%02x"):format(b) end
   local assets, template = load_assets()
   S = {
-    follow = M.config.follow, allow = {}, assets = assets, page = render_page(template, preferred_theme()),
+    follow = follow, allow = {}, assets = assets, page = render_page(template, preferred_theme()),
     resolver = resolve.new({ resolver = M.config.resolve }),
-    opener = openers.build(M.config.open),
+    open_spec = spec, opener = opener,
     change_timer = uv.new_timer(), cursor_timer = uv.new_timer(),
   }
   local srv, err = server.start({
@@ -418,9 +424,10 @@ end
 
 -- ---- commands ------------------------------------------------------------------------------------
 
----Start the server if needed, show the current buffer, open the page unless one is open.
-function M.open()
-  if not start() then return end
+---Show the current buffer, opening a new page if the chosen opener has no live preview.
+---@param spec? string|string[]|function  Override the configured opener for this call.
+function M.open(spec)
+  if not start(spec or M.config.open) then return end
   local buf = vim.api.nvim_get_current_buf()
   publish_doc(buf)
   S.server:publish("activate", {})
