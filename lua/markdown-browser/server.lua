@@ -1,0 +1,342 @@
+-- HTTP/1.1 and Server-Sent Events on vim.uv. Callbacks here run in libuv's fast context, so
+-- nothing in this file calls the Neovim API: whatever needs it lives behind `app`, which
+-- schedules itself. Every response closes its connection, which keeps the parser to one
+-- request per socket; only the event stream stays open.
+local uv = vim.uv
+
+local M = {}
+
+local MAX_HEAD, MAX_BODY, MAX_FILE = 64 * 1024, 16 * 1024 * 1024, 256 * 1024 * 1024
+
+local STATUS = {
+  [200] = "OK", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
+  [405] = "Method Not Allowed", [413] = "Payload Too Large", [431] = "Request Header Fields Too Large",
+  [500] = "Internal Server Error", [501] = "Not Implemented",
+}
+
+local TYPES = {
+  html = "text/html; charset=utf-8", js = "text/javascript; charset=utf-8", css = "text/css; charset=utf-8",
+  json = "application/json", png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif",
+  svg = "image/svg+xml", webp = "image/webp", ico = "image/x-icon", pdf = "application/pdf",
+  mp4 = "video/mp4", webm = "video/webm", mp3 = "audio/mpeg", wav = "audio/wav",
+}
+
+-- Notes are untrusted HTML: the page may run only its own scripts; the diagram iframe is
+-- same-origin and loads nothing but the vendored mermaid.
+local PAGE_CSP = "default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline';"
+  .. " object-src 'none'; base-uri 'none'; form-action 'none'"
+-- A served SVG opened on its own must not run its scripts in the page's origin.
+local SANDBOX_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+
+---@param s string
+function M.decode(s)
+  return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+---@return table? req  complete request: method, path (raw), query (decoded), headers (lowercase), body
+---@return table? err  `{ status = n }` when the bytes can never become a valid request
+function M.parse(buf)
+  local head_end = buf:find("\r\n\r\n", 1, true)
+  if not head_end then
+    if #buf > MAX_HEAD then return nil, { status = 431 } end
+    return nil
+  end
+  if head_end > MAX_HEAD then return nil, { status = 431 } end
+  local head = buf:sub(1, head_end - 1)
+  local method, target = head:match("^(%u+) (%S+) HTTP/1%.[01]")
+  if not method then return nil, { status = 400 } end
+  local headers = {}
+  for name, value in head:gmatch("\r\n([^:\r\n]+):[ \t]*([^\r\n]*)") do
+    name = name:lower()
+    if headers[name] == nil then headers[name] = value end
+  end
+  if headers["transfer-encoding"] then return nil, { status = 501 } end
+  local len = 0
+  if headers["content-length"] then
+    len = headers["content-length"]:match("^%d+$") and tonumber(headers["content-length"])
+    if not len then return nil, { status = 400 } end
+    if len > MAX_BODY then return nil, { status = 413 } end
+  end
+  local body_start = head_end + 4
+  if #buf - body_start + 1 < len then return nil end
+  local path, qs = target:match("^([^?]*)%??(.*)$")
+  local query = {}
+  for k, v in qs:gmatch("([^&=]+)=?([^&]*)") do query[M.decode(k)] = M.decode(v) end
+  return {
+    method = method, path = path, query = query, headers = headers,
+    body = buf:sub(body_start, body_start + len - 1),
+  }
+end
+
+local function read_file(path, cb)
+  uv.fs_open(path, "r", 438, function(err, fd)
+    if err then return cb(err) end
+    uv.fs_fstat(fd, function(serr, st)
+      if serr or st.type ~= "file" or st.size > MAX_FILE then
+        uv.fs_close(fd)
+        return cb(serr or "not a servable file")
+      end
+      uv.fs_read(fd, st.size, 0, function(rerr, data)
+        uv.fs_close(fd)
+        cb(rerr, data)
+      end)
+    end)
+  end)
+end
+
+local Server = {}
+Server.__index = Server
+
+---@class MarkdownBrowserApp
+---@field page fun(): string
+---@field root fun(): string?                        real path of the shown document's root
+---@field allowed fun(real: string): boolean         under the root, or returned by a resolver
+---@field buffer_text fun(real: string, cb: fun(text: string?))
+---@field resolve fun(from: string, links: table[], cb: fun(results: table[]))
+---@field follow fun(on: boolean)
+---@field copy fun(text: string)
+---@field open fun(url: string)
+---@field edit fun(real: string)
+
+---@param opts { host: string, port: integer, token: string, assets: table<string, { type: string, body: string }>, app: MarkdownBrowserApp }
+---@return table? server
+---@return string? err
+function M.start(opts)
+  local tcp = uv.new_tcp()
+  local ok, err = tcp:bind(opts.host, opts.port)
+  if not ok then
+    tcp:close()
+    return nil, err
+  end
+  local self = setmetatable({
+    tcp = tcp, token = opts.token, assets = opts.assets, app = opts.app,
+    conns = {}, streams = {}, last = {}, stats = {},
+  }, Server)
+  local lok, lerr = tcp:listen(128, function(aerr)
+    if not aerr then self:accept() end
+  end)
+  if not lok then
+    tcp:close()
+    return nil, lerr
+  end
+  self.port = tcp:getsockname().port
+  self.host_header = ("%s:%d"):format(opts.host, self.port)
+  self.url = ("http://%s/%s/"):format(self.host_header, opts.token)
+  return self
+end
+
+function Server:accept()
+  local client = uv.new_tcp()
+  self.tcp:accept(client)
+  self.conns[client] = true
+  local buf = ""
+  client:read_start(function(err, chunk)
+    if err or not chunk then return self:drop(client) end
+    buf = buf .. chunk
+    local req, bad = M.parse(buf)
+    if not req and not bad then return end
+    client:read_stop()
+    if bad then return self:reply(client, bad.status, STATUS[bad.status]) end
+    local t0 = uv.hrtime()
+    local ok, derr = pcall(self.dispatch, self, client, req)
+    if not ok then self:reply(client, 500, tostring(derr)) end
+    self:record(req.path:gsub("^/[^/]*/", ""), t0)
+  end)
+end
+
+function Server:drop(client)
+  self.conns[client], self.streams[client] = nil, nil
+  if not client:is_closing() then client:close() end
+end
+
+function Server:record(what, t0)
+  local s = self.stats
+  s[#s + 1] = { what = what, ms = (uv.hrtime() - t0) / 1e6 }
+  if #s > 500 then table.remove(s, 1) end
+end
+
+---@param headers? table<string, string>
+function Server:reply(client, status, body, ctype, headers)
+  if client:is_closing() then return end
+  body = body or ""
+  local h = {
+    ("HTTP/1.1 %d %s"):format(status, STATUS[status] or "Status"),
+    "Content-Type: " .. (ctype or "text/plain; charset=utf-8"),
+    "Content-Length: " .. #body,
+    "Connection: close",
+    "Cache-Control: no-store",
+    "X-Content-Type-Options: nosniff",
+  }
+  for k, v in pairs(headers or {}) do h[#h + 1] = k .. ": " .. v end
+  -- Two buffers go out as one writev: a 5.7 MB asset is never copied into a joined string.
+  client:write({ table.concat(h, "\r\n") .. "\r\n\r\n", body }, function()
+    if client:is_closing() then return end
+    client:shutdown(function() self:drop(client) end)
+  end)
+end
+
+function Server:json(client, status, tbl)
+  self:reply(client, status, vim.json.encode(tbl), TYPES.json)
+end
+
+-- A real path the shown document may serve, or nil and a status.
+function Server:check(abs, cb)
+  uv.fs_realpath(abs, function(err, real)
+    if err then return cb(nil, 404) end
+    if not self.app.allowed(real) then return cb(nil, 403) end
+    cb(real)
+  end)
+end
+
+function Server:serve(client, abs, ctype_of)
+  self:check(abs, function(real, status)
+    if not real then return self:reply(client, status, status == 403 and "outside the root" or "not found") end
+    read_file(real, function(err, data)
+      if err then return self:reply(client, 404, "not found") end
+      local ext = real:match("%.(%w+)$")
+      local ctype, extra = ctype_of(ext and ext:lower(), real)
+      self:reply(client, 200, data, ctype, extra)
+    end)
+  end)
+end
+
+local function file_type(ext)
+  local t = TYPES[ext] or (ext == "md" or ext == "markdown") and "text/plain; charset=utf-8"
+    or ext == "html" and "text/plain; charset=utf-8" or "application/octet-stream"
+  return t, ext == "svg" and { ["Content-Security-Policy"] = SANDBOX_CSP } or nil
+end
+
+function Server:stream(client)
+  self.streams[client] = true
+  client:write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n"
+    .. "Connection: keep-alive\r\n\r\nretry: 1000\n\n")
+  for _, ev in ipairs({ "follow", "doc", "cursor" }) do
+    if self.last[ev] then client:write(self.last[ev]) end
+  end
+  client:read_start(function(err, chunk)
+    if err or not chunk then self:drop(client) end
+  end)
+end
+
+local API = {}
+
+function API.resolve(self, client, body)
+  if type(body.from) ~= "string" or type(body.links) ~= "table" or #body.links > 1000 then return false end
+  for _, l in ipairs(body.links) do
+    if type(l) ~= "table" or type(l.dest) ~= "string" or #l.dest > 2000 then return false end
+  end
+  self.app.resolve(body.from, body.links, function(results) self:json(client, 200, results) end)
+  return true
+end
+
+function API.follow(self, client, body)
+  if type(body.on) ~= "boolean" then return false end
+  self.app.follow(body.on)
+  self:json(client, 200, { ok = true })
+  return true
+end
+
+function API.copy(self, client, body)
+  if type(body.text) ~= "string" then return false end
+  self.app.copy(body.text)
+  self:json(client, 200, { ok = true })
+  return true
+end
+
+-- Only web and mail links leave through vim.ui.open; anything else could start a program.
+function API.open(self, client, body)
+  if type(body.url) ~= "string" or not body.url:match("^https?://") and not body.url:match("^mailto:") then
+    return false
+  end
+  self.app.open(body.url)
+  self:json(client, 200, { ok = true })
+  return true
+end
+
+function API.edit(self, client, body)
+  if type(body.path) ~= "string" or not body.path:match("^/") then return false end
+  self:check(body.path, function(real, status)
+    if not real then return self:reply(client, status, "not allowed") end
+    self.app.edit(real)
+    self:json(client, 200, { ok = true })
+  end)
+  return true
+end
+
+function Server:dispatch(client, req)
+  local prefix = "/" .. self.token .. "/"
+  if req.headers.host ~= self.host_header or req.path:sub(1, #prefix) ~= prefix then
+    return self:reply(client, 404, "not found")
+  end
+  local rest = req.path:sub(#prefix + 1)
+  local api = rest:match("^api/(%w+)$")
+  if req.method == "POST" and API[api or ""] then
+    local ok, body = pcall(vim.json.decode, req.body)
+    if not (ok and type(body) == "table" and API[api](self, client, body)) then
+      self:reply(client, 400, "bad request")
+    end
+    return
+  end
+  if req.method ~= "GET" then return self:reply(client, 405, "method not allowed") end
+
+  if rest == "" then
+    return self:reply(client, 200, self.app.page(), TYPES.html, { ["Content-Security-Policy"] = PAGE_CSP })
+  elseif rest:sub(1, 7) == "assets/" then
+    local asset = self.assets[M.decode(rest:sub(8))]
+    if not asset then return self:reply(client, 404, "not found") end
+    return self:reply(client, 200, asset.body, asset.type, { ["Cache-Control"] = "private, max-age=3600" })
+  elseif rest == "api/events" then
+    return self:stream(client)
+  elseif rest == "api/file" then
+    local want = req.query.path
+    if not (want and want:match("^/") and (want:lower():match("%.md$") or want:lower():match("%.markdown$"))) then
+      return self:reply(client, 400, "need an absolute Markdown path")
+    end
+    -- The loaded buffer wins over the disk: it may hold unsaved text.
+    return self:check(want, function(real, status)
+      if not real then return self:reply(client, status, status == 403 and "outside the root" or "not found") end
+      self.app.buffer_text(real, function(text)
+        if text then return self:reply(client, 200, text) end
+        read_file(real, function(err, data)
+          if err then return self:reply(client, 404, "not found") end
+          self:reply(client, 200, data)
+        end)
+      end)
+    end)
+  elseif rest:sub(1, 6) == "files/" then
+    local root = self.app.root()
+    local rel = M.decode(rest:sub(7))
+    if not root or rel:find("\0", 1, true) then return self:reply(client, 404, "not found") end
+    return self:serve(client, root .. "/" .. rel, file_type)
+  end
+  self:reply(client, 404, "not found")
+end
+
+---@param event "doc"|"cursor"|"follow"|"forget"|"close"
+function Server:publish(event, data)
+  local frame = ("event: %s\ndata: %s\n\n"):format(event, vim.json.encode(data))
+  -- A reconnecting page gets the latest of each; `forget` and `close` are not state.
+  if event ~= "forget" and event ~= "close" then self.last[event] = frame end
+  for client in pairs(self.streams) do client:write(frame) end
+end
+
+function Server:clients()
+  local n = 0
+  for _ in pairs(self.streams) do n = n + 1 end
+  return n
+end
+
+-- Drops every event stream, as a restarted connection would; the page reconnects by itself.
+function Server:drop_streams()
+  for client in pairs(self.streams) do self:drop(client) end
+end
+
+function Server:close()
+  for client in pairs(self.conns) do
+    if not client:is_closing() then client:close() end
+  end
+  self.conns, self.streams = {}, {}
+  if not self.tcp:is_closing() then self.tcp:close() end
+end
+
+return M
