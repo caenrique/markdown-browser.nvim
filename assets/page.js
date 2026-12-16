@@ -265,19 +265,19 @@
       if (/^(https?:|mailto:)/i.test(href)) { a.dataset.external = '1'; continue; }
       const t = localTarget(href, doc);
       if (!t) continue;
-      if (/\.(md|markdown)$/i.test(t.abs)) {
+      if (!under(doc.root, t.abs)) {
+        a.classList.add('missing');
+        a.title = 'outside the previewed folder';
+        a.setAttribute('href', '#');
+      } else if (/\.(md|markdown)$/i.test(t.abs)) {
         const hash = t.suffix.startsWith('#') ? t.suffix.slice(1) : '';
         a.dataset.path = t.abs;
         a.dataset.hash = hash;
         a.setAttribute('href', `#${hash}`);
-      } else if (under(doc.root, t.abs)) {
+      } else {
         a.setAttribute('href', filesUrl(doc, t));
         a.target = '_blank';
         a.rel = 'noopener';
-      } else {
-        a.classList.add('missing');
-        a.title = 'outside the previewed folder';
-        a.setAttribute('href', '#');
       }
     }
     for (const el of frag.querySelectorAll('img[src], video[src], audio[src], source[src]')) {
@@ -593,8 +593,13 @@
     const keepScroll = !!shown && !shown.fromLink && shown.path === doc.path;
     if (location.search) history.replaceState(null, '', location.pathname);
     editor = doc;
-    show(doc, { keepScroll, recvAt });
-    if (cursorLine !== null) follow(cursorLine);
+    try {
+      show(doc, { keepScroll, recvAt });
+      if (cursorLine !== null) follow(cursorLine);
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = `Cannot render this document: ${err.message}`;
+    }
   });
   events.addEventListener('cursor', (e) => {
     cursorLine = JSON.parse(e.data).line;
