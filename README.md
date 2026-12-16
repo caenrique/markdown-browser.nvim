@@ -122,8 +122,8 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   **Open in Neovim** edits the file currently in the preview
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
-- **Outline**: the title is larger, h2 entries are semibold, and h3 entries are smaller. Labels share the same right edge.
-  A line in the right gutter connects each section to its consecutive subheadings.
+- **Outline**: the title is larger, h2 entries are semibold, and h3 entries are smaller and inset for the branch.
+  A muted line starts directly below each parent heading's right edge and connects its consecutive subheadings.
   The outline sits below the title row and scrolls independently if its entries don't fit.
   The current section is underlined without changing how its label wraps.
   In landscape panes it is a right sidebar. The document shifts or narrows only if the open sidebar needs the space.
