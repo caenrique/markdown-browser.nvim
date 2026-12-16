@@ -199,7 +199,7 @@
     if (/<\/h1>/.test(html)) html = html.replace(/<\/h1>/, () => `</h1>\n${line}`);
     else html = `<h1 data-line="1">${esc(title)}</h1>\n${line}${html}`;
 
-    const nav = '<ul>' + env.outline
+    const nav = `<ul><li class="l1"><a href="#document:top">${esc(title)}</a></li>` + env.outline
       .map((h) => `<li class="l${h.level}"><a href="#${esc(h.slug)}">${esc(h.label)}</a></li>`)
       .join('') + '</ul>';
     return { title, html, nav, frontmatter: metadataTable(meta, source) };

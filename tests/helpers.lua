@@ -127,6 +127,7 @@ function T.start_server(app, assets)
     buffer_text = function(_, cb) cb(nil) end,
     resolve = function(_, links, cb) cb(vim.tbl_map(function() return { missing = true } end, links)) end,
     follow = function(on) ctx.calls.follow = on end,
+    theme = function() return false end,
     copy = function(text) ctx.calls.copy = text end,
     open = function(url) ctx.calls.open = url end,
     edit = function(real) ctx.calls.edit = real end,

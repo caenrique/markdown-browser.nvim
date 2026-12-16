@@ -40,6 +40,7 @@ html.stopped main { opacity:.45; }
 html:not(.narrow).outline-open .layout { display:grid; grid-template-columns:280px minmax(0, 1fr); }
 nav { position:sticky; top:44px; height:calc(100vh - 44px); overflow:auto; padding:24px 16px; border-right:1px solid var(--border); font-size:13px; }
 nav ul { list-style:none; margin:0; padding:0; }
+nav li.l1 { margin-bottom:6px; font-weight:600; }
 nav li.l3 { padding-left:14px; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
 nav a:hover, nav a.current { color:var(--accent); }

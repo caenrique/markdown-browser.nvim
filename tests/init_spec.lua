@@ -53,6 +53,28 @@ T.test("open: starts the server, publishes the buffer, opens the page once", fun
   end)
 end)
 
+T.test("theme: saved mode survives a preview restart and invalid modes are rejected", function()
+  local old_state, old_theme = vim.env.XDG_STATE_HOME, mb.config.theme
+  vim.env.XDG_STATE_HOME = T.tmpdir()
+  local ok, err = pcall(plugin, { theme = "light" }, function(env)
+    vim.cmd.edit(env.dir .. "/a.md")
+    local function expect_theme(srv, mode)
+      assert(T.request(srv, "GET", path(srv, "")).body:find('data-theme="' .. mode .. '"', 1, true))
+    end
+    mb.open()
+    local srv = mb._state().server
+    expect_theme(srv, "light")
+    eq(T.request(srv, "POST", path(srv, "api/theme"), { body = '{"theme":"dark"}' }).status, 200)
+    eq(T.request(srv, "POST", path(srv, "api/theme"), { body = '{"theme":"sepia"}' }).status, 400)
+    expect_theme(srv, "dark")
+    mb.stop()
+    mb.open()
+    expect_theme(mb._state().server, "dark")
+  end)
+  vim.env.XDG_STATE_HOME, mb.config.theme = old_state, old_theme
+  assert(ok, err)
+end)
+
 T.test("open: an unnamed buffer is previewed from the working directory", function()
   plugin(nil, function(env)
     vim.cmd.enew()

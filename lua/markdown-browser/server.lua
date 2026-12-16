@@ -97,6 +97,7 @@ Server.__index = Server
 ---@field buffer_text fun(real: string, cb: fun(text: string?))
 ---@field resolve fun(from: string, links: table[], cb: fun(results: table[]?))
 ---@field follow fun(on: boolean)
+---@field theme fun(mode: string, cb: fun(ok: boolean)): boolean
 ---@field copy fun(text: string)
 ---@field open fun(url: string)
 ---@field edit fun(real: string)
@@ -242,6 +243,14 @@ function API.follow(self, client, body)
   self.app.follow(body.on)
   self:json(client, 200, { ok = true })
   return true
+end
+
+function API.theme(self, client, body)
+  if type(body.theme) ~= "string" then return false end
+  return self.app.theme(body.theme, function(saved)
+    if saved then self:json(client, 200, { ok = true })
+    else self:reply(client, 500, "could not save theme") end
+  end)
 end
 
 function API.copy(self, client, body)

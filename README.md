@@ -112,10 +112,10 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 ## The page
 
 - **Header**: outline and theme buttons flank the document title. Click the theme icon to cycle Dark, Light, and Auto.
-  Theme changes apply to the current preview; a reload uses the configured default. To change buffer following, use
-  `:MarkdownBrowser follow`.
-- **Outline**: the h2 and h3 headings. The icon toggles it at any width. It starts as a sidebar when the window is
-  at least `toc.min_width` px wide; on narrower panes it opens as an overlay and closes when you select a heading.
+  The selected mode is saved in Neovim's state directory and restored when reopening; `theme` sets the default before
+  a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
+- **Outline**: the document title (back to the top), followed by h2 and h3 headings. The icon toggles it at any width.
+  At `toc.min_width` px or wider it starts as a sidebar; in narrower panes the overlay closes when you select an entry.
   The document is centered in the available space, with a maximum content width of 1000 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
@@ -227,6 +227,7 @@ Every path starts with `/TOKEN/`.
 | `GET /api/file?path=ABS` | text of a Markdown file under the root, from its buffer when loaded |
 | `POST /api/resolve` | `{from, links}` → results in the resolver contract's shape |
 | `POST /api/follow` | `{on}` |
+| `POST /api/theme` | `{theme}` (`dark`, `light`, or `auto`) → save the preview theme |
 | `POST /api/copy` | `{text}` → Neovim's `+` register |
 | `POST /api/open` | `{url}` → `vim.ui.open` |
 | `POST /api/edit` | `{path}` → `:edit` in the current window |

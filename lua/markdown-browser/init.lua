@@ -86,7 +86,23 @@ local function allow(s, path)
   if real then s.allow[real] = true end
 end
 
-local function new_app()
+local theme_modes = { light = true, dark = true, auto = true }
+local function theme_path() return vim.fn.stdpath("state") .. "/markdown-browser-theme" end
+
+local function preferred_theme()
+  local ok, lines = pcall(vim.fn.readfile, theme_path(), "", 1)
+  if ok and theme_modes[lines[1]] then return lines[1] end
+  return theme_modes[M.config.theme] and M.config.theme or "auto"
+end
+
+local function html_escape(s) return (s:gsub("[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" })) end
+
+local function render_page(template, theme)
+  local config = vim.json.encode({ tocMinWidth = M.config.toc.min_width })
+  return (template:gsub("__THEME__", theme):gsub("__CONFIG__", function() return html_escape(config) end))
+end
+
+local function new_app(template)
   return {
     page = function() return S and S.page or "" end,
     root = function() return S and S.root_real end,
@@ -124,6 +140,21 @@ local function new_app()
       end)
     end,
     follow = function(on) vim.schedule(function() M.follow(on) end) end,
+    theme = function(mode, cb)
+      if not theme_modes[mode] then return false end
+      local s = S
+      vim.schedule(function()
+        if S ~= s then return end
+        local ok, result = pcall(function()
+          vim.fn.mkdir(vim.fn.stdpath("state"), "p")
+          return vim.fn.writefile({ mode }, theme_path())
+        end)
+        local saved = ok and result == 0
+        if saved then s.page = render_page(template, mode) end
+        cb(saved)
+      end)
+      return true
+    end,
     copy = function(text)
       vim.schedule(function()
         if not pcall(vim.fn.setreg, "+", text) then
@@ -170,14 +201,6 @@ local function load_assets()
   return assets, read(dir .. "/page.html")
 end
 
-local function html_escape(s) return (s:gsub("[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" })) end
-
-local function render_page(template)
-  local config = vim.json.encode({ theme = M.config.theme, tocMinWidth = M.config.toc.min_width })
-  return (template:gsub("__THEME__", function() return html_escape(M.config.theme) end)
-    :gsub("__CONFIG__", function() return html_escape(config) end))
-end
-
 local function on_edit(ev)
   if not (S and ev.buf == S.buf) then return end
   S.change_timer:stop()
@@ -221,13 +244,13 @@ local function start()
   for _, b in ipairs({ uv.random(16):byte(1, 16) }) do token = token .. ("%02x"):format(b) end
   local assets, template = load_assets()
   S = {
-    follow = M.config.follow, allow = {}, assets = assets, page = render_page(template),
+    follow = M.config.follow, allow = {}, assets = assets, page = render_page(template, preferred_theme()),
     resolver = resolve.new({ resolver = M.config.resolve }),
     opener = openers.build(M.config.open),
     change_timer = uv.new_timer(), cursor_timer = uv.new_timer(),
   }
   local srv, err = server.start({
-    host = M.config.host, port = M.config.port, token = token, assets = assets, app = new_app(),
+    host = M.config.host, port = M.config.port, token = token, assets = assets, app = new_app(template),
   })
   if not srv then
     S.change_timer:close()

@@ -502,7 +502,7 @@
         cur = h;
       }
       nav.querySelector('.current')?.classList.remove('current');
-      const a = cur && nav.querySelector(`a[href="#${CSS.escape(cur.id)}"]`);
+      const a = nav.querySelector(`a[href="#${CSS.escape(cur?.id ?? main.id)}"]`);
       if (!a) return;
       a.classList.add('current');
       const nr = nav.getBoundingClientRect();
@@ -616,10 +616,17 @@
     themeBtn.title = themeBtn.ariaLabel = `Theme: ${theme}. Switch to ${nextTheme[theme]}`;
   }
   setTheme(Object.hasOwn(nextTheme, html.dataset.theme) ? html.dataset.theme : 'auto');
+  let themeSave = Promise.resolve();
   themeBtn.addEventListener('click', () => {
     const wasDark = isDark();
-    setTheme(nextTheme[html.dataset.theme]);
+    const theme = nextTheme[html.dataset.theme];
+    setTheme(theme);
     if (isDark() !== wasDark) drawFigures();
+    // Send selections in click order so the final choice wins even on rapid clicks.
+    themeSave = themeSave.then(async () => {
+      if (!(await post('api/theme', { theme })).ok) throw new Error('Could not save theme');
+      if (statusEl.textContent === 'Could not save theme') statusEl.textContent = '';
+    }).catch(() => { statusEl.textContent = 'Could not save theme'; });
   });
 
   // ---- events from Neovim ---------------------------------------------------------------------------------------
