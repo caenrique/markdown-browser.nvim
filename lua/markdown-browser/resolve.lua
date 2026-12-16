@@ -44,8 +44,10 @@ function M.default(links, ctx, done)
   end
 end
 
+-- `{ error = string }` lets an adapter fail one link, which then stays pending with the text as its tooltip.
 local function valid(r)
-  return type(r) == "table" and (type(r.path) == "string" or r.missing == true or type(r.candidates) == "table")
+  return type(r) == "table"
+    and (type(r.path) == "string" or r.missing == true or type(r.candidates) == "table" or type(r.error) == "string")
 end
 
 local Resolver = {}

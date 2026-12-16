@@ -191,3 +191,10 @@ T.test("default resolver: beside the document, then from the root", function()
   vim.fn.mkdir(root .. "/dir.md", "p")
   eq(one("dir"), { missing = true })
 end)
+
+T.test("resolve: an adapter can fail a single link with { error = text }", function()
+  local res = resolve.new({
+    resolver = function(_, _, done) done({ { path = "/vault/a.md" }, { error = "notes: exit 2" } }) end,
+  })
+  eq(ask(res, ctx, { "a", "b" }).results, { { path = "/vault/a.md" }, { error = "notes: exit 2" } })
+end)
