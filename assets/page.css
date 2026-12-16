@@ -19,8 +19,7 @@ body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.5 -apple-sys
 html.offline #status { color:#9a6700; }
 html.stopped main { opacity:.45; }
 #bar > button, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
-#bar > button { background:transparent; border-color:transparent; font-size:18px; padding:0 6px; }
-#outline-btn { display:grid; place-items:center; min-height:28px; }
+#bar > button { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
 #outline-btn[aria-expanded="true"] { background:var(--surface); }
 #bar > button:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
 #preview-menu, #metadata-dialog { color:var(--fg); background:var(--bg); border:1px solid var(--border); border-radius:8px; }
