@@ -235,7 +235,16 @@ test('outline keeps the current group heading visible and scrolls independently'
     const header = document.querySelector('.document-header').getBoundingClientRect();
     return Math.abs(document.querySelector('nav#outline').getBoundingClientRect().top - header.bottom) <= 1;
   });
-  assert.equal((await outline.boundingBox()).x, 0);
+  const popup = await outline.boundingBox();
+  assert.equal(popup.x, 0);
+  assert.equal(popup.width, await page.evaluate(() => document.documentElement.clientWidth));
+  const labelCenter = await link('compact').evaluate((a) => {
+    const text = document.createRange();
+    text.selectNodeContents(a);
+    const box = text.getBoundingClientRect();
+    return box.left + box.width / 2;
+  });
+  assert.ok(Math.abs(labelCenter - popup.width / 2) <= 1, 'outline labels should be centered');
   assert.equal((await main.boundingBox()).width, portraitBody.width);
   await go('child-28');
   await assertVisible('tall', 'child-28', true);

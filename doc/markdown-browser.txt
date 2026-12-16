@@ -61,7 +61,8 @@ theme              'auto'             'auto', 'light', or 'dark'. Auto uses the
 max_width          900                Markdown body width cap in CSS pixels.
 toc.min_width      1000               Minimum width for opening the outline by
                                       default, if there is room beside the body.
-toc.max_width      160                Outline width cap in CSS pixels.
+toc.max_width      160                Landscape outline cap in CSS pixels. The
+                                      portrait popup spans the viewport.
 host               '127.0.0.1'         Only this loopback address is accepted.
 port               0                  0 lets the OS allocate a port.
 

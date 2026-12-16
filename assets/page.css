@@ -51,7 +51,7 @@ html.stopped main > :not(#status) { opacity:.45; }
 }
 #outline {
   position:fixed; inset-block-start:var(--outline-top, 0px); inset-inline-start:0;
-  width:max-content; max-width:min(var(--outline-max-width), 100%);
+  width:max-content;
   max-height:calc(100dvh - var(--outline-top, 0px)); font-size:13px; text-align:start;
 }
 #outline:not([hidden]) { display:flex; flex-direction:column; }
@@ -71,7 +71,10 @@ nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { text-decoration:underline; text-underline-offset:2px; }
 #outline-close { display:none; }
 html:not(.portrait) #outline { max-width:min(var(--outline-max-width), 40%); }
-html.portrait #outline { --outline-top:var(--portrait-outline-top, 0px); z-index:9; background:var(--bg); box-shadow:8px 0 24px #0002; font-size:15px; }
+html.portrait #outline {
+  --outline-top:var(--portrait-outline-top, 0px);
+  width:100%; z-index:9; background:var(--bg); box-shadow:0 8px 24px #0002; font-size:15px; text-align:center;
+}
 html.portrait #outline-close { margin:8px 16px 0 auto; background:var(--bg); }
 html.portrait #outline-close:hover { border-color:var(--accent); }
 
