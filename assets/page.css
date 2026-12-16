@@ -66,12 +66,12 @@ nav :where(.l2) > a { color:color-mix(in srgb, var(--fg) 45%, var(--muted)); }
 nav :where(.l2) > a.current,
 nav :where(.l2:has(~ .l3 > a.current):not(:has(~ .l2 ~ .l3 > a.current))) > a {
   margin-inline:-6px; padding-inline:6px;
-  background-color:color-mix(in srgb, var(--muted) 14%, transparent); border-radius:4px;
+  background-color:color-mix(in srgb, var(--muted) 9%, transparent); border-radius:4px;
 }
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { text-decoration:underline; text-underline-offset:2px; }
 #outline-close { display:none; }
-html:not(.portrait) #outline { max-width:min(var(--outline-max-width), 40%); }
+html:not(.portrait) #outline { top:0; max-height:100dvh; max-width:min(var(--outline-max-width), 40%); }
 html.portrait #outline { z-index:9; background:var(--bg); box-shadow:-8px 0 24px #0002; font-size:15px; }
 html.portrait #outline-close { position:sticky; top:0; margin:0 0 8px auto; background:var(--bg); }
 html.portrait #outline-close:hover { border-color:var(--accent); }
