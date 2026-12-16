@@ -467,10 +467,10 @@
     requestAnimationFrame(() => { timing.paintAt = Date.now(); });
   }
 
-  function syncHeaderScrollPadding() {
-    html.style.scrollPaddingTop = `${header.offsetHeight}px`;
+  function syncHeaderHeight() {
+    html.style.setProperty('--document-header-height', `${header.offsetHeight}px`);
   }
-  new ResizeObserver(syncHeaderScrollPadding).observe(header);
+  new ResizeObserver(syncHeaderHeight).observe(header);
 
   function scrollToId(hash) {
     let id = hash;
@@ -479,7 +479,7 @@
     if (target === main || titleEl.contains(target)) {
       scrollTo(0, 0);
     } else if (target) {
-      syncHeaderScrollPadding();
+      syncHeaderHeight();
       target.scrollIntoView();
     }
   }

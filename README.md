@@ -117,8 +117,8 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
 - **Outline**: right-aligned entries for the document title (back to the top), followed by h2 and h3 headings.
-  The icon toggles it at any width.
-  At `toc.min_width` px or wider it starts as a right sidebar; in narrower panes it opens as a right-hand drawer.
+  The outline sits below the title row and scrolls independently if its entries don't fit.
+  Toggle it with the outline icon. At `toc.min_width` px or wider it starts as a right sidebar; in narrower panes it opens as a drawer.
   The document is centered in the available space, with a maximum content width of 1000 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
