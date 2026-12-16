@@ -1,0 +1,310 @@
+local openers = require("markdown-browser.openers")
+local resolve = require("markdown-browser.resolve")
+local server = require("markdown-browser.server")
+
+local uv = vim.uv
+local M = {}
+
+---@class MarkdownBrowserConfig
+M.config = {
+  open = "rex_split", -- "rex_split" | "rex_tab" | "system" | { "cmd", "{url}" } | function(url, ctx) return handle end
+  follow = true, -- show the current Markdown buffer; false keeps the page on its document
+  resolve = nil, -- function(links, ctx, done); nil = the default resolver
+  filetypes = { "markdown" },
+  debounce_ms = 50,
+  theme = "auto", -- "auto" | "light" | "dark"
+  toc = { min_width = 1000 }, -- px; narrower pages fold the outline into a button
+  host = "127.0.0.1",
+  port = 0, -- 0 = OS-assigned
+}
+
+---@type table? running state: server, buf, follow, handle, opened_at, root, root_real, allow, resolver, timers
+local S
+
+local function now_ms() return uv.hrtime() / 1e6 end
+
+local function warn(msg, level) vim.notify("markdown-browser: " .. msg, level or vim.log.levels.WARN) end
+
+---@param opts? table
+function M.setup(opts)
+  local config = vim.tbl_deep_extend("force", M.config, opts or {})
+  openers.build(config.open) -- fail now, not on the first :MarkdownBrowser
+  M.config = config
+end
+
+-- ---- documents ------------------------------------------------------------------------------
+
+local function root_of(path)
+  if path == "" then return uv.cwd() end
+  return vim.fs.root(path, ".git") or vim.fs.dirname(path)
+end
+
+local function path_of(buf)
+  local name = vim.api.nvim_buf_get_name(buf)
+  return name:match("^%w[%w+.-]*://") and "" or name
+end
+
+local function doc_of(buf)
+  local path = path_of(buf)
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  return {
+    path = path,
+    text = table.concat(lines, "\n") .. "\n",
+    root = root_of(path),
+    title_hint = path ~= "" and vim.fn.fnamemodify(path, ":t:r") or "untitled",
+  }
+end
+
+local function is_followed(buf)
+  return vim.api.nvim_buf_is_valid(buf) and vim.tbl_contains(M.config.filetypes, vim.bo[buf].filetype)
+end
+
+local function publish_doc(buf)
+  if not (S and vim.api.nvim_buf_is_valid(buf)) then return end
+  local doc = doc_of(buf)
+  S.buf, S.root = buf, doc.root
+  S.root_real = uv.fs_realpath(doc.root) or doc.root
+  S.server:publish("doc", doc)
+end
+
+local function publish_cursor()
+  if S and S.buf and vim.api.nvim_get_current_buf() == S.buf then
+    S.server:publish("cursor", { line = vim.api.nvim_win_get_cursor(0)[1] })
+  end
+end
+
+-- ---- what the page may ask of Neovim -------------------------------------------------------------
+
+local function inside(root, p) return p == root or p:sub(1, #root + 1) == root .. "/" end
+
+local function allow(path)
+  local real = type(path) == "string" and uv.fs_realpath(path)
+  if real then S.allow[real] = true end
+end
+
+local function new_app()
+  return {
+    page = function() return S and S.page or "" end,
+    root = function() return S and S.root_real end,
+    allowed = function(real)
+      return S ~= nil and (S.allow[real] or (S.root_real ~= nil and inside(S.root_real, real))) or false
+    end,
+    buffer_text = function(real, cb)
+      vim.schedule(function()
+        for _, b in ipairs(vim.api.nvim_list_bufs()) do
+          local name = vim.api.nvim_buf_is_loaded(b) and path_of(b) or ""
+          if name ~= "" and uv.fs_realpath(name) == real then
+            return cb(table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n") .. "\n")
+          end
+        end
+        cb(nil)
+      end)
+    end,
+    resolve = function(from, links, cb)
+      vim.schedule(function()
+        if not S then return end
+        local ctx = { from = from ~= "" and from or nil, root = from ~= "" and root_of(from) or S.root }
+        S.resolver:ask(ctx, links, function(results)
+          if not S then return end
+          for _, r in ipairs(results) do
+            allow(r.path)
+            for _, c in ipairs(r.candidates or {}) do allow(c.path) end
+          end
+          cb(results)
+        end)
+      end)
+    end,
+    follow = function(on) vim.schedule(function() M.follow(on) end) end,
+    copy = function(text)
+      vim.schedule(function()
+        if not pcall(vim.fn.setreg, "+", text) then
+          vim.fn.setreg('"', text)
+          warn("no clipboard provider; copied into the unnamed register instead")
+        end
+      end)
+    end,
+    open = function(url) vim.schedule(function() vim.ui.open(url) end) end,
+    edit = function(real)
+      vim.schedule(function()
+        local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(real))
+        if not ok then warn(tostring(err), vim.log.levels.ERROR) end
+      end)
+    end,
+  }
+end
+
+-- ---- server and autocmds -------------------------------------------------------------------------
+
+local function plugin_dir()
+  return vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))))
+end
+
+local function read(path)
+  local f = assert(io.open(path, "rb"))
+  local data = f:read("*a")
+  f:close()
+  return data
+end
+
+local ASSET_TYPES = { js = "text/javascript; charset=utf-8", css = "text/css; charset=utf-8" }
+
+local function load_assets()
+  local dir, assets = plugin_dir() .. "/assets", {}
+  for _, sub in ipairs({ "", "/vendor" }) do
+    for name, kind in vim.fs.dir(dir .. sub) do
+      local ext = name:match("%.(%w+)$")
+      if kind == "file" and ASSET_TYPES[ext] then
+        assets[name] = { type = ASSET_TYPES[ext], body = read(dir .. sub .. "/" .. name) }
+      end
+    end
+  end
+  return assets, read(dir .. "/page.html")
+end
+
+local function html_escape(s) return (s:gsub("[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" })) end
+
+local function render_page(template)
+  local config = vim.json.encode({ theme = M.config.theme, tocMinWidth = M.config.toc.min_width })
+  return (template:gsub("__THEME__", function() return html_escape(M.config.theme) end)
+    :gsub("__CONFIG__", function() return html_escape(config) end))
+end
+
+local function on_edit(ev)
+  if not (S and ev.buf == S.buf) then return end
+  S.change_timer:stop()
+  S.change_timer:start(M.config.debounce_ms, 0, vim.schedule_wrap(function()
+    if S then publish_doc(S.buf) end
+  end))
+end
+
+local function on_cursor(ev)
+  if not (S and ev.buf == S.buf) then return end
+  if S.cursor_timer:is_active() then
+    S.cursor_pending = true
+    return
+  end
+  publish_cursor()
+  S.cursor_timer:start(50, 0, vim.schedule_wrap(function()
+    if S and S.cursor_pending then
+      S.cursor_pending = false
+      publish_cursor()
+    end
+  end))
+end
+
+local function on_enter(ev)
+  if S and S.follow and is_followed(ev.buf) then
+    publish_doc(ev.buf)
+    publish_cursor()
+  end
+end
+
+local function on_write(ev)
+  if not S then return end
+  local path = path_of(ev.buf)
+  S.resolver:clear(root_of(path))
+  S.server:publish("forget", {})
+end
+
+local function start()
+  if S then return true end
+  local token = ""
+  for _, b in ipairs({ uv.random(16):byte(1, 16) }) do token = token .. ("%02x"):format(b) end
+  local assets, template = load_assets()
+  S = {
+    follow = M.config.follow, allow = {}, assets = assets, page = render_page(template),
+    resolver = resolve.new({ resolver = M.config.resolve }),
+    opener = openers.build(M.config.open),
+    change_timer = uv.new_timer(), cursor_timer = uv.new_timer(),
+  }
+  local srv, err = server.start({
+    host = M.config.host, port = M.config.port, token = token, assets = assets, app = new_app(),
+  })
+  if not srv then
+    S.change_timer:close()
+    S.cursor_timer:close()
+    S = nil
+    warn("could not start the server: " .. tostring(err), vim.log.levels.ERROR)
+    return false
+  end
+  S.server = srv
+  local group = vim.api.nvim_create_augroup("MarkdownBrowser", { clear = true })
+  local function on(events, cb)
+    vim.api.nvim_create_autocmd(events, { group = group, callback = cb })
+  end
+  on({ "TextChanged", "TextChangedI" }, on_edit)
+  on({ "CursorMoved", "CursorMovedI" }, on_cursor)
+  on({ "BufEnter", "FileType" }, on_enter)
+  on("BufWritePost", on_write)
+  on("VimLeavePre", function() M.stop() end)
+  srv:publish("follow", { on = S.follow })
+  return true
+end
+
+local function ensure_page(buf)
+  local connected = S.server:clients() > 0
+  local since = S.opened_at and now_ms() - S.opened_at or nil
+  if openers.reusable(S.handle, connected, since) then
+    if S.handle and S.handle.focus then pcall(S.handle.focus) end
+    return
+  end
+  if S.handle and S.handle.close then pcall(S.handle.close) end
+  S.handle, S.opened_at = nil, now_ms()
+  local path = path_of(buf)
+  local ok, handle = pcall(S.opener, S.server.url, { buf = buf, path = path ~= "" and path or nil })
+  if not ok then return warn("the opener failed: " .. tostring(handle), vim.log.levels.ERROR) end
+  S.handle = type(handle) == "table" and handle or nil
+end
+
+-- ---- commands ------------------------------------------------------------------------------------
+
+---Start the server if needed, show the current buffer, open the page unless one is open.
+function M.open()
+  if not start() then return end
+  local buf = vim.api.nvim_get_current_buf()
+  publish_doc(buf)
+  publish_cursor()
+  ensure_page(buf)
+end
+
+---Close what the opener made and stop the server; pages are told to close too.
+function M.stop()
+  if not S then return end
+  local s = S
+  S = nil
+  vim.api.nvim_clear_autocmds({ group = "MarkdownBrowser" })
+  s.change_timer:close()
+  s.cursor_timer:close()
+  s.server:publish("close", {})
+  if s.handle and s.handle.close then pcall(s.handle.close) end
+  s.server:close()
+end
+
+---@param on? boolean  nil toggles
+function M.follow(on)
+  if not S then
+    if on == nil then on = not M.config.follow end
+    M.config.follow = on
+    return
+  end
+  if on == nil then on = not S.follow end
+  S.follow = on
+  S.server:publish("follow", { on = on })
+  if on then
+    local buf = vim.api.nvim_get_current_buf()
+    publish_doc(is_followed(buf) and buf or S.buf or buf)
+    publish_cursor()
+  end
+end
+
+---Print the page URL and return it; nil while the server is not running.
+function M.url()
+  local url = S and S.server.url
+  print(url or "markdown-browser: not running")
+  return url
+end
+
+---For tests and debugging: the running state.
+function M._state() return S end
+
+return M
