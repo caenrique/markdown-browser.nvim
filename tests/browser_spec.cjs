@@ -231,13 +231,11 @@ test('outline keeps the current group heading visible and scrolls independently'
   await outline.waitFor({ state: 'hidden' });
   const portraitBody = await main.boundingBox();
   await toggle.click();
-  await page.waitForFunction(() => {
-    const header = document.querySelector('.document-header').getBoundingClientRect();
-    return Math.abs(document.querySelector('nav#outline').getBoundingClientRect().top - header.bottom) <= 1;
-  });
   const popup = await outline.boundingBox();
-  assert.equal(popup.x, 0);
-  assert.equal(popup.width, await page.evaluate(() => document.documentElement.clientWidth));
+  assert.deepEqual(popup, { x: 0, y: 0, ...page.viewportSize() });
+  const close = outline.getByRole('button', { name: 'Close outline' });
+  assert.equal(await close.evaluate((el) => el === document.activeElement), true);
+  assert.equal(await page.getByRole('button', { name: 'Cycle theme' }).count(), 0);
   const labelCenter = await link('compact').evaluate((a) => {
     const text = document.createRange();
     text.selectNodeContents(a);
@@ -245,10 +243,18 @@ test('outline keeps the current group heading visible and scrolls independently'
     return box.left + box.width / 2;
   });
   assert.ok(Math.abs(labelCenter - popup.width / 2) <= 1, 'outline labels should be centered');
-  assert.equal((await main.boundingBox()).width, portraitBody.width);
+  assert.deepEqual(await main.boundingBox(), portraitBody);
+  await page.keyboard.press('Escape');
+  await outline.waitFor({ state: 'hidden' });
+  assert.equal(await toggle.evaluate((el) => el === document.activeElement), true);
+  await toggle.press('Enter');
   await go('child-28');
   await assertVisible('tall', 'child-28', true);
-  const close = await page.locator('#outline-close').boundingBox();
-  assert.ok(close.y + close.height <= (await list.boundingBox()).y);
+  const closeBox = await close.boundingBox();
+  assert.ok(closeBox.y + closeBox.height <= (await list.boundingBox()).y);
   await assertWheelContained();
+  await link('standalone').click();
+  await outline.waitFor({ state: 'hidden' });
+  assert.equal(new URL(page.url()).hash, '#standalone');
+  assert.equal(await top.evaluate((el) => el === document.activeElement), true);
 });

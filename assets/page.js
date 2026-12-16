@@ -629,8 +629,11 @@
     spy();
   }).observe(nav, { box: 'border-box' });
   function setOutline(open) {
-    if (!open && nav.contains(document.activeElement)) {
-      if (outlineBtn.getBoundingClientRect().bottom > 0) outlineBtn.focus({ preventScroll: true });
+    const popup = open && portrait.matches;
+    main.inert = topBtn.inert = popup;
+    const focused = document.activeElement;
+    if ((!open && nav.contains(focused)) || (!popup && focused === outlineClose)) {
+      if (!outlineBtn.hidden && outlineBtn.getBoundingClientRect().bottom > 0) outlineBtn.focus({ preventScroll: true });
       else if (scrollY > 0) {
         topBtn.hidden = false;
         topBtn.focus({ preventScroll: true });
@@ -638,6 +641,7 @@
     }
     nav.hidden = !open;
     outlineBtn.setAttribute('aria-expanded', String(open));
+    if (popup && !nav.contains(document.activeElement)) outlineClose.focus({ preventScroll: true });
   }
   function changeOutline(open) {
     if (nav.hidden === !open) return;
@@ -656,11 +660,7 @@
   roomy.addEventListener('change', layout);
   portrait.addEventListener('change', layout);
   layout();
-  outlineBtn.addEventListener('click', () => {
-    const open = nav.hidden;
-    changeOutline(open);
-    if (open && portrait.matches) outlineClose.focus({ preventScroll: true });
-  });
+  outlineBtn.addEventListener('click', () => changeOutline(nav.hidden));
   outlineClose.addEventListener('click', () => changeOutline(false));
   nav.addEventListener('wheel', (e) => {
     if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
@@ -679,7 +679,6 @@
       spyQueued = false;
       topBtn.hidden = scrollY <= 0;
       if (nav.hidden) return;
-      if (portrait.matches) nav.style.setProperty('--portrait-outline-top', `${Math.max(0, header.getBoundingClientRect().bottom)}px`);
       let cur;
       for (const h of main.querySelectorAll('h2[id], h3[id]')) {
         if (h.getBoundingClientRect().top > 32) break;
@@ -813,7 +812,6 @@
 
   document.addEventListener('click', (e) => {
     const t = e.target;
-    if (portrait.matches && !t.closest('#outline, #outline-btn, dialog')) changeOutline(false);
     const copyBtn = t.closest('button.copy');
     if (copyBtn) return void copyClick(copyBtn);
     const expandBtn = t.closest('button.expand');
