@@ -80,12 +80,34 @@ shell command such as `'browser {url}'`, or a Lua function. The string form
 shell-quotes the URL. The function receives `(url, ctx)` where `ctx.buf` is the
 buffer number and `ctx.path` is the absolute file path, if named.
 
+Open the preview in Firefox using an argv list: >lua
+    require('markdown-browser').setup({
+      open = { 'firefox', '--new-tab', '{url}' },
+    })
+<
+
 A function can return `nil` or a handle with optional callbacks:
 
     alive()   Return true if the preview is still open. Called only if no page
               is connected and the initial five-second connection window ended.
     focus()   Focus the page when it is reused.
     close()   Close the page when stopped or before the handle is replaced.
+
+Run terminal-browser directly and let Neovim stop the process it started: >lua
+    require('markdown-browser').setup({
+      open = function(url)
+        local proc = vim.system({ 'terminal-browser', 'open', url })
+        return {
+          alive = function() return not proc:is_closing() end,
+          close = function()
+            if not proc:is_closing() then proc:kill(15) end
+          end,
+        }
+      end,
+    })
+<
+This handle tracks the launched process only. It cannot close a browser tab
+if the launcher handed the URL off to another process and exited.
 
 ===============================================================================
 WIKILINKS                                          *markdown-browser-wikilinks*
@@ -107,5 +129,20 @@ Call `done(results)` once, with one result per input in the same order:
 
 The callback may finish asynchronously. A resolver can authorize explicitly
 returned files outside the root, so only return paths you want to preview.
+
+Map `[[handbook]]` to `docs/handbook.md` while keeping the default lookup for
+other destinations: >lua
+    local aliases = { handbook = 'docs/handbook.md' }
+    local default = require('markdown-browser.resolve').default
+
+    require('markdown-browser').setup({
+      resolve = function(links, ctx, done)
+        local mapped = vim.tbl_map(function(link)
+          return { dest = aliases[link.dest] or link.dest }
+        end, links)
+        default(mapped, ctx, done)
+      end,
+    })
+<
 
 vim:tw=78:ts=8:noet:ft=help:norl:
