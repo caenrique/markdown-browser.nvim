@@ -119,7 +119,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 - **Outline**: right-aligned entries for the document title (back to the top), followed by h2 and h3 headings.
   The outline sits below the title row and scrolls independently if its entries don't fit.
   Toggle it with the outline icon. At `toc.min_width` px or wider it starts as a right sidebar; in narrower panes it opens as a drawer.
-  The outline fits its labels up to 160 px. On wide panes it is centered with the document, which has a maximum content width of 1000 px.
+  The outline fits its labels up to 160 px and sits at the right edge. The document is centered in the viewport independently, with a maximum content width of 1000 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
 - **Code blocks** show the fence language and highlight supported languages offline. Untagged or unsupported
