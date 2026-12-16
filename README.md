@@ -123,13 +123,13 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
 - **Outline**: the title is larger, and semibold h2 entries have more contrast than the smaller h3 entries.
-  Extra space above each h2 groups its subheadings, with all labels aligned to the same right edge.
-  The outline scrolls independently if its entries don't fit.
+  Extra space above each h2 groups its subheadings, with all labels aligned to the same left edge.
+  The outline scrolls independently; reaching its edge doesn't scroll the document.
   An h2 gets a padded, subtle background when it or one of its h3s is current. Only the current section is underlined.
   The outline keeps the highlighted h2 in view, pinning it at the top while reading a group too tall to fit.
-  In landscape panes it is a right sidebar aligned with the document title. The document shifts or narrows only if the open sidebar needs the space.
+  In landscape panes it is a left sidebar aligned with the document title. The document shifts or narrows only if the open sidebar needs the space.
   The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
-  In portrait panes the outline button opens a popup below the title without resizing the document.
+  In portrait panes the outline button opens a left-side popup below the title without resizing the document.
   Visibility is remembered separately for landscape and portrait when you reopen the preview.
   Set `toc.max_width` to change the outline's 160 px cap. It can still shrink to fit the pane.
   `max_width` controls the separate 900 px cap for the Markdown body.

@@ -648,6 +648,13 @@
     if (open && portrait.matches) outlineClose.focus({ preventScroll: true });
   });
   outlineClose.addEventListener('click', () => changeOutline(false));
+  nav.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const { scrollTop, scrollHeight, clientHeight } = outlineLinks;
+    const atEdge = e.deltaY < 0 ? scrollTop <= 0 : scrollTop >= scrollHeight - clientHeight - 1;
+    // Gecko can send a new wheel gesture straight to the page at the outline edge.
+    if (atEdge || !outlineLinks.contains(e.target)) e.preventDefault();
+  }, { passive: false });
 
   // The section being read is the last h2 or h3 that has reached the area below the title.
   let spyQueued = false;

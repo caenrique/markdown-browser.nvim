@@ -127,10 +127,10 @@ test('linked navigation honors the latest intent and task edits stay in Neovim',
   await heading('Other').waitFor();
 });
 
-test('outline keeps the current group heading visible', { timeout: 15_000 }, async (t) => {
+test('outline keeps the current group heading visible and scrolls independently', { timeout: 15_000 }, async (t) => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'mb-outline-')));
   const path = join(dir, 'outline.md');
-  const headings = ['# Outline', '### Orphan subheading', '## Compact', '### Compact child', '## Tall',
+  const headings = ['# Reading notes', '### Orphan subheading', '## Compact', '### Compact child', '## Tall',
     ...Array.from({ length: 28 }, (_, i) => `### Child ${i + 1}`), '## Standalone'];
   await writeFile(path, headings.join(`\n\n${'Paragraph.\n\n'.repeat(18)}`) + `\n\n${'Paragraph.\n\n'.repeat(18)}`);
   const nvim = spawn('nvim', ['--headless', '-u', 'NONE', '-i', 'NONE',
@@ -151,7 +151,10 @@ test('outline keeps the current group heading visible', { timeout: 15_000 }, asy
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1460, height: 480 } });
   page.setDefaultTimeout(4000);
-  const list = page.locator('#outline .outline-links');
+  const outline = page.getByRole('navigation', { name: 'Outline', includeHidden: true });
+  const list = outline.locator('.outline-links');
+  const main = page.locator('main');
+  const toggle = page.locator('#outline-btn');
   const link = (id) => list.locator(`a[href="#${id}"]`);
   const go = async (id) => {
     await page.locator(`main #${id}`).evaluate((el) => el.scrollIntoView());
@@ -167,8 +170,21 @@ test('outline keeps the current group heading visible', { timeout: 15_000 }, asy
     assert.equal(await link(parent).evaluate((a) => getComputedStyle(a).position), pinned ? 'sticky' : 'static');
     if (pinned) assert.ok(Math.abs(h2.y - view.y) <= 1, `${parent} is at y=${h2.y}, expected it pinned at y=${view.y}`);
   };
+  const assertWheelContained = async () => {
+    await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const scrollPositions = () => list.evaluate((el) => [window.scrollY, el.scrollTop]);
+    const before = await scrollPositions();
+    await list.hover();
+    await page.mouse.wheel(0, 360);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual(await scrollPositions(), before, 'continuing to scroll at the outline bottom should not move the document');
+  };
   await page.goto(url);
   await link('compact').waitFor();
+  const wideBody = await main.boundingBox();
+  assert.equal((await outline.boundingBox()).x, 0);
+  assert.ok(Math.abs(wideBody.x + wideBody.width / 2 - page.viewportSize().width / 2) <= 1);
+  assert.ok((await toggle.boundingBox()).x > wideBody.x + wideBody.width / 2);
   await link('compact').evaluate((a) => {
     const list = a.closest('.outline-links');
     list.scrollTop += a.getBoundingClientRect().top - list.getBoundingClientRect().top + 8;
@@ -179,11 +195,24 @@ test('outline keeps the current group heading visible', { timeout: 15_000 }, asy
   await assertVisible('tall', 'child-28', true);
   await go('standalone');
   await assertVisible('standalone');
+  await assertWheelContained();
+
+  await page.setViewportSize({ width: 900, height: 480 });
+  await outline.waitFor({ state: 'hidden' });
+  await toggle.click();
+  const side = await outline.boundingBox();
+  assert.equal(side.x, 0);
+  await page.waitForFunction((right) => document.querySelector('main').getBoundingClientRect().left >= right - 1, side.width);
 
   await page.setViewportSize({ width: 420, height: 520 });
-  await page.locator('#outline-btn').click();
+  await outline.waitFor({ state: 'hidden' });
+  const portraitBody = await main.boundingBox();
+  await toggle.click();
+  assert.equal((await outline.boundingBox()).x, 0);
+  assert.equal((await main.boundingBox()).width, portraitBody.width);
   await go('child-28');
   await assertVisible('tall', 'child-28', true);
   const close = await page.locator('#outline-close').boundingBox();
   assert.ok(close.y + close.height <= (await list.boundingBox()).y);
+  await assertWheelContained();
 });
