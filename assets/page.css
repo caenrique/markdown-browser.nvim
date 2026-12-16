@@ -1,7 +1,7 @@
-:root { --fg:#1f2328; --muted:#59636e; --bg:#fff; --surface:#f6f8fa; --border:#d1d9e0; --accent:#0969da; --tag:#ddf4ff; color-scheme:light; }
-:root[data-theme="dark"] { --fg:#e6edf3; --muted:#9198a1; --bg:#0d1117; --surface:#151b23; --border:#3d444d; --accent:#4493f8; --tag:#12263f; color-scheme:dark; }
+:root { --fg:#1f2328; --muted:#59636e; --bg:#fff; --surface:#f6f8fa; --border:#d1d9e0; --accent:#0969da; color-scheme:light; }
+:root[data-theme="dark"] { --fg:#e6edf3; --muted:#9198a1; --bg:#0d1117; --surface:#151b23; --border:#3d444d; --accent:#4493f8; color-scheme:dark; }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="auto"] { --fg:#e6edf3; --muted:#9198a1; --bg:#0d1117; --surface:#151b23; --border:#3d444d; --accent:#4493f8; --tag:#12263f; color-scheme:dark; }
+  :root[data-theme="auto"] { --fg:#e6edf3; --muted:#9198a1; --bg:#0d1117; --surface:#151b23; --border:#3d444d; --accent:#4493f8; color-scheme:dark; }
 }
 * { box-sizing: border-box; }
 [id] { scroll-margin-top: 56px; }
@@ -11,11 +11,20 @@ body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.6 -apple-sys
 #bar { position:sticky; top:0; z-index:10; height:44px; display:flex; align-items:center; gap:12px; padding:0 16px; background:var(--bg); border-bottom:1px solid var(--border); font-size:14px; }
 #title { flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #status { color:var(--muted); font-size:12px; }
+#status:not(:empty) { padding:4px 16px; }
 html.offline #status { color:#9a6700; }
 html.stopped main { opacity:.45; }
-#bar button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
-#bar button:hover, .overlay-tools button:hover { border-color:var(--accent); }
-#follow-btn.on { color:var(--accent); border-color:var(--accent); }
+#menu-btn, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
+#menu-btn { background:transparent; border-color:transparent; font-size:18px; padding:0 6px; }
+#menu-btn:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
+#preview-menu, #metadata-dialog { color:var(--fg); background:var(--bg); border:1px solid var(--border); border-radius:8px; }
+#preview-menu { inset:44px 12px auto auto; margin:0; padding:4px; }
+#preview-menu button { width:100%; text-align:left; font:inherit; font-size:13px; color:inherit; background:none; border:0; border-radius:4px; padding:5px 10px; cursor:pointer; }
+#preview-menu button:hover { background:var(--surface); }
+#metadata-dialog { width:min(600px, calc(100% - 32px)); }
+#metadata-dialog form { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+#metadata-title { font-size:16px; margin:0; border:0; padding:0; }
+#metadata-text { white-space:pre-wrap; overflow-wrap:anywhere; }
 
 /* outline: a column when the window is wide enough (page.js sets .narrow), an overlay otherwise */
 .layout { display:grid; grid-template-columns:280px minmax(0, 1fr); }
@@ -50,11 +59,7 @@ tr:nth-child(2n) td { background:color-mix(in srgb, var(--surface) 60%, transpar
 img { max-width:100%; }
 .muted { color:var(--muted); }
 
-/* front matter card */
-.frontmatter { display:grid; grid-template-columns:max-content 1fr; gap:4px 16px; margin:0 0 24px; padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:8px; font-size:14px; }
-.frontmatter dt { color:var(--muted); font-weight:600; }
-.frontmatter dd { margin:0; }
-.tag { display:inline-block; background:var(--tag); color:var(--accent); border-radius:999px; padding:0 10px; font-size:12px; font-weight:600; }
+.frontmatter { margin:0 0 16px; color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* task lists, wikilinks, link candidates */
 li.task { list-style:none; margin-left:-1.3em; }
@@ -68,11 +73,9 @@ li.task input { margin:0 .5em 0 0; vertical-align:middle; }
 .candidates a:hover { background:var(--surface); color:var(--accent); }
 
 /* diagrams */
-.diagram { position:relative; margin:16px 0; border:1px solid var(--border); border-radius:8px; cursor:zoom-in; }
-.diagram.fit { cursor:zoom-out; }
+.diagram { position:relative; margin:16px 0; border:1px solid var(--border); border-radius:8px; }
 .diagram-scroll { overflow:auto; max-height:90vh; padding:16px; }
-.diagram img { display:block; margin:0 auto; max-width:none; }
-.diagram.fit img { max-width:100%; height:auto; }
+.diagram img { display:block; margin:0 auto; max-width:100%; height:auto; }
 .diagram-pending { color:var(--muted); font-size:13px; }
 .diagram-error { color:#cf222e; white-space:pre-wrap; font-size:13px; margin:0; }
 pre.diagram-error { background:none; padding:0; }

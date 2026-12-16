@@ -4,9 +4,8 @@ Preview any Markdown buffer in a browser, live, with wikilinks resolved by a fun
 
 - Updates from the **unsaved buffer** while you type and scrolls to your cursor.
 - Opens where you want: a Rex split or tab, the system browser, a command, or a Lua function.
-- Front matter card, outline (sidebar when there is room, a button when there is not), copy button on code
-  blocks, mermaid diagrams with an expand overlay (zoom, pan), GitHub callouts, footnotes, tables, task lists,
-  light and dark themes.
+- Compact metadata, responsive outline, copy buttons on code blocks, Mermaid diagrams with an expand overlay
+  (zoom, pan), GitHub callouts, footnotes, tables, task lists, light and dark themes.
 - Follows links: anchors, relative Markdown files (Back and Forward work), local files, external URLs.
 - `[[wikilinks]]` resolve through `resolve = function(links, ctx, done)`; the default looks for `<dest>.md`.
 - Nothing to install besides the plugin: the server runs inside Neovim (`vim.uv`), the page renders in the browser
@@ -112,18 +111,17 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 
 ## The page
 
-- **Header**: document title, follow toggle, **Edit** (opens the shown file in Neovim, in the current window, only
-  for files under the root or that a resolver returned), **Outline** button when narrow.
-- **Outline**: the h2 and h3 headings. A sidebar when the window is at least `toc.min_width` px wide; narrower, the
-  Outline button opens it over the text and clicking a heading scrolls and closes it. The section being read is
-  highlighted.
+- **Header**: document title and a menu with **Follow**, **Open in Neovim**, **Front matter**, and **Outline** on
+  narrow panes. Only files under the root or returned by a resolver can be opened in Neovim.
+- **Outline**: the h2 and h3 headings. A sidebar when the window is at least `toc.min_width` px wide; on narrower
+  panes, use the menu. Clicking a heading scrolls to it and closes the overlay.
 - **Code blocks** have a **Copy** button: `navigator.clipboard`, falling back to Neovim's `+` register through the
   server when the browser refuses.
-- **Mermaid** diagrams are drawn at natural size in an isolated iframe (so page CSS cannot change label metrics),
-  fit to the width only when that keeps 80% of their size, and cached by theme and source. **Expand** opens an
-  overlay: wheel or pinch zooms around the pointer, drag pans, `+` `-` `0` (fit) and the buttons work, `Esc`
-  closes. A diagram that does not parse shows mermaid's error in its place.
-- **Front matter** is a card, never text: tags are chips, dates are dates, `title` becomes the page title.
+- **Mermaid** diagrams are drawn at natural size in an isolated iframe to preserve label spacing, then scaled
+  down to fit the preview width. **Expand** opens the zoomable overlay: wheel or pinch zooms around the pointer,
+  drag pans, `+` `-` `0` (fit) and the buttons work, and `Esc` closes. Invalid diagrams show Mermaid's error.
+- **Front matter**: `title` names the page; `created_at` and `tags` appear on one muted line below the heading.
+  The menu's **Front matter** entry shows all fields in the original YAML.
 - GitHub-flavoured Markdown: tables, task lists, strikethrough, autolinks, footnotes, GitHub-style heading ids,
   and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.
 - **Links**: `#anchor` scrolls; relative Markdown links (also in raw HTML) open in the page; other local files open

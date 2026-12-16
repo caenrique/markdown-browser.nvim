@@ -120,19 +120,13 @@
   md.renderer.rules.table_close = () => '</table></div>\n';
 
   const DATE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-  function metaValue(v) {
-    if (Array.isArray(v)) return v.map((x) => `<span class="tag">${esc(String(x))}</span>`).join(' ');
-    if (v instanceof Date) v = v.toISOString();
-    if (typeof v === 'string' && DATE.test(v)) return `<time datetime="${esc(v)}">${esc(v.slice(0, 10))}</time>`;
-    if (v && typeof v === 'object') return `<code>${esc(JSON.stringify(v))}</code>`;
-    return esc(String(v));
-  }
+  const nonempty = (v) => typeof v === 'string' && v.trim() !== '';
 
   // Front matter is replaced by as many blank lines, so token line numbers stay buffer lines.
-  const FRONT = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+  const FRONT = /^---\r?\n((?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/;
 
   /**
-   * @returns {{title: string, html: string, nav: string, outline: object[], wikilinks: {dest: string, anchor?: string}[]}}
+   * @returns {{title: string, html: string, nav: string, frontmatter: string}}
    */
   function render(text, { titleHint = 'untitled' } = {}) {
     let meta = {};
@@ -141,27 +135,28 @@
       try {
         const v = window.jsyaml.load(fm[1]);
         if (v && typeof v === 'object' && !Array.isArray(v)) meta = v;
-      } catch (e) {
-        meta = { 'front matter error': e.message.split('\n')[0] };
-      }
+      } catch { /* Invalid metadata is still readable from the menu. */ }
       text = '\n'.repeat(fm[0].split('\n').length - 1) + text.slice(fm[0].length);
     }
     const env = { outline: [], wikilinks: [] };
     let html = md.render(text, env);
 
     const title = String(meta.title || env.h1 || titleHint);
-    const rows = Object.entries(meta)
-      .filter(([k]) => k !== 'title')
-      .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${metaValue(v)}</dd>`)
-      .join('');
-    const card = rows ? `<dl class="frontmatter" data-line="1">${rows}</dl>` : '';
-    if (/<\/h1>/.test(html)) html = html.replace(/<\/h1>/, `</h1>\n${card}`);
-    else html = `<h1 data-line="1">${esc(title)}</h1>\n${card}${html}`;
+    const rawTags = Array.isArray(meta.tags) ? meta.tags : [meta.tags];
+    const tags = rawTags.filter(nonempty).join(', ');
+    const created = meta.created_at instanceof Date ? meta.created_at.toISOString() : meta.created_at;
+    const summary = [
+      nonempty(created) && `Created ${DATE.test(created) ? created.slice(0, 10) : created}`,
+      tags && `Tags: ${tags}`,
+    ].filter(Boolean).join(' · ');
+    const line = summary ? `<p class="frontmatter" data-line="1">${esc(summary)}</p>` : '';
+    if (/<\/h1>/.test(html)) html = html.replace(/<\/h1>/, () => `</h1>\n${line}`);
+    else html = `<h1 data-line="1">${esc(title)}</h1>\n${line}${html}`;
 
     const nav = '<ul>' + env.outline
       .map((h) => `<li class="l${h.level}"><a href="#${esc(h.slug)}">${esc(h.label)}</a></li>`)
       .join('') + '</ul>';
-    return { title, html, nav, outline: env.outline, wikilinks: env.wikilinks };
+    return { title, html, nav, frontmatter: fm ? fm[1].trim() : '' };
   }
 
   window.mdrender = { render, slugify };

@@ -8,12 +8,23 @@
 </head>
 <body>
 <header id="bar">
-  <button id="outline-btn" type="button" hidden>Outline</button>
   <span id="title"></span>
-  <span id="status" role="status"></span>
-  <button id="edit-btn" type="button" hidden title="Open this file in Neovim">Edit</button>
-  <button id="follow-btn" type="button" title="Follow the buffer Neovim is showing">Follow</button>
+  <button id="menu-btn" type="button" popovertarget="preview-menu" aria-label="Preview menu">☰</button>
+  <div id="preview-menu" popover>
+    <button id="follow-btn" type="button" aria-pressed="true">Follow: on</button>
+    <button id="edit-btn" type="button" hidden>Open in Neovim</button>
+    <button id="outline-btn" type="button" aria-controls="outline" hidden>Outline</button>
+    <button id="metadata-btn" type="button" aria-haspopup="dialog" hidden>Front matter</button>
+  </div>
 </header>
+<div id="status" role="status"></div>
+<dialog id="metadata-dialog" aria-labelledby="metadata-title">
+  <form method="dialog">
+    <h2 id="metadata-title">Front matter</h2>
+    <button type="submit" autofocus>Close</button>
+  </form>
+  <pre id="metadata-text"></pre>
+</dialog>
 <div class="layout"><nav id="outline" aria-label="Outline"></nav><main><p class="muted">Waiting for Neovim...</p></main></div>
 <script src="assets/markdown-it.umd.min.js"></script>
 <script src="assets/markdown-it-footnote.min.js"></script>

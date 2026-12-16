@@ -9,6 +9,10 @@
   const outlineBtn = $('outline-btn');
   const editBtn = $('edit-btn');
   const followBtn = $('follow-btn');
+  const menu = $('preview-menu');
+  const metadataBtn = $('metadata-btn');
+  const metadataDialog = $('metadata-dialog');
+  const metadataText = $('metadata-text');
   const config = JSON.parse(html.dataset.config);
   const dark = matchMedia('(prefers-color-scheme: dark)');
 
@@ -50,7 +54,6 @@
 
   const done = new Map(); // theme + source -> {src, w, h} | {error}
   const inflight = new Map();
-  const fitChoice = new Map(); // source -> the reader's click, kept across re-renders
   let frame;
   let queue = Promise.resolve();
 
@@ -105,7 +108,6 @@
     }
   }
 
-  // Natural size by default; fit to the page only when that keeps at least 80% of the size.
   function paint(fig, r) {
     const box = fig.querySelector('.diagram-scroll');
     if (r.error) {
@@ -121,10 +123,6 @@
     img.height = r.h;
     img.src = r.src;
     box.replaceChildren(img);
-    const room = box.clientWidth - 32;
-    const auto = r.w > room && room / r.w >= 0.8;
-    const key = fig.dataset.mermaid;
-    fig.classList.toggle('fit', fitChoice.has(key) ? fitChoice.get(key) : auto);
   }
 
   function drawFigures() {
@@ -381,6 +379,8 @@
     shown = { ...doc, title: r.title };
     document.title = titleEl.textContent = r.title;
     editBtn.hidden = !doc.path;
+    metadataBtn.hidden = !r.frontmatter;
+    metadataText.textContent = r.frontmatter;
     if (hash) scrollToId(hash);
     else scrollTo(0, keepScroll ? y : 0);
     const timing = { path: doc.path, recvAt, domMs: performance.now() - t0 };
@@ -452,8 +452,8 @@
   }
   wide.addEventListener('change', layout);
   layout();
-  outlineBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
+  outlineBtn.addEventListener('click', () => {
+    menu.hidePopover();
     html.classList.toggle('outline-open');
   });
 
@@ -532,12 +532,7 @@
     if (!t.closest('.candidates')) closeCandidates();
     const a = t.closest('a');
     if (!a) {
-      if (!t.closest('#outline')) html.classList.remove('outline-open');
-      const fig = t.closest('figure.diagram');
-      if (fig) {
-        fig.classList.toggle('fit');
-        fitChoice.set(fig.dataset.mermaid, fig.classList.contains('fit'));
-      }
+      if (!t.closest('#outline, #bar, dialog')) html.classList.remove('outline-open');
       return;
     }
     if (a.dataset.external) {
@@ -575,11 +570,21 @@
     following = on;
     followBtn.textContent = `Follow: ${on ? 'on' : 'off'}`;
     followBtn.setAttribute('aria-pressed', String(on));
-    followBtn.classList.toggle('on', on);
   }
   setFollow(true);
-  followBtn.addEventListener('click', () => post('api/follow', { on: !following }));
-  editBtn.addEventListener('click', () => shown?.path && post('api/edit', { path: shown.path }));
+  followBtn.addEventListener('click', () => {
+    menu.hidePopover();
+    post('api/follow', { on: !following });
+  });
+  editBtn.addEventListener('click', () => {
+    menu.hidePopover();
+    if (shown?.path) post('api/edit', { path: shown.path });
+  });
+  metadataBtn.addEventListener('click', () => {
+    menu.hidePopover();
+    metadataDialog.showModal();
+  });
+  metadataDialog.addEventListener('close', () => $('menu-btn').focus());
 
   // ---- events from Neovim ---------------------------------------------------------------------------------------
 
