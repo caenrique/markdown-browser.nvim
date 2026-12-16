@@ -1,0 +1,616 @@
+// The page: renders what Neovim sends, follows its cursor, resolves wikilinks, draws diagrams.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const html = document.documentElement;
+  const main = document.querySelector('main');
+  const nav = $('outline');
+  const titleEl = $('title');
+  const statusEl = $('status');
+  const outlineBtn = $('outline-btn');
+  const editBtn = $('edit-btn');
+  const followBtn = $('follow-btn');
+  const config = JSON.parse(html.dataset.config);
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+
+  let editor = null; // the document Neovim last sent
+  let shown = null; // the document on screen: the editor's, or one reached through a link
+  let cursorLine = null;
+  let following = true;
+  let stopped = false;
+
+  // Inspectable from outside (browser eval): diagram draws and per-update timings.
+  window.__mermaidRenders = 0;
+  window.__timings = [];
+
+  const post = (path, body) => fetch(path, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+
+  // ---- paths --------------------------------------------------------------------------------------
+
+  const dirname = (p) => p.slice(0, p.lastIndexOf('/')) || '/';
+  const under = (root, p) => p === root || p.startsWith(root.replace(/\/$/, '') + '/');
+  const encodeRel = (rel) => rel.split('/').map(encodeURIComponent).join('/');
+  function normalize(p) {
+    const out = [];
+    for (const seg of p.split('/')) {
+      if (seg === '..') out.pop();
+      else if (seg !== '' && seg !== '.') out.push(seg);
+    }
+    return '/' + out.join('/');
+  }
+  const docDir = (doc) => (doc.path ? dirname(doc.path) : doc.root);
+
+  // ---- theme and diagrams -------------------------------------------------------------------------
+  // mermaid runs in a sibling iframe that has none of the page CSS, so page styles cannot change its
+  // text metrics; the SVG comes back as a string and is shown as an <img>.
+
+  const isDark = () => html.dataset.theme === 'dark' || (html.dataset.theme === 'auto' && dark.matches);
+  const mermaidTheme = () => (isDark() ? 'dark' : 'default');
+
+  const done = new Map(); // theme + source -> {src, w, h} | {error}
+  const inflight = new Map();
+  const fitChoice = new Map(); // source -> the reader's click, kept across re-renders
+  let frame;
+  let queue = Promise.resolve();
+
+  const sandbox = () => (frame ??= new Promise((ok, fail) => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:absolute;left:-9999px;top:0;width:1600px;height:1200px;border:0;visibility:hidden';
+    f.srcdoc = `<!doctype html><body><script src="${new URL('assets/mermaid.min.js', location.href)}"><\/script></body>`;
+    const started = performance.now();
+    f.onload = () => {
+      window.__sandboxMs = performance.now() - started; // time to load mermaid.min.js in the iframe
+      f.contentWindow.mermaid ? ok(f.contentWindow) : fail(new Error('mermaid did not load'));
+    };
+    document.body.append(f);
+  }));
+
+  const base64 = (s) => {
+    const bytes = new TextEncoder().encode(s);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  };
+
+  async function draw(theme, source) {
+    const id = `m${++window.__mermaidRenders}`;
+    let win;
+    try {
+      win = await sandbox();
+      if (win.__theme !== theme) {
+        const natural = { useMaxWidth: false };
+        win.mermaid.initialize({
+          startOnLoad: false, theme, suppressErrorRendering: true,
+          flowchart: natural, sequence: natural, state: natural, class: natural, er: natural, gantt: natural,
+        });
+        win.__theme = theme;
+      }
+      const { svg } = await win.mermaid.render(id, source);
+      const holder = win.document.createElement('div');
+      holder.innerHTML = svg;
+      const el = holder.querySelector('svg');
+      // Natural size for every diagram type: the viewBox, not a 100% width.
+      const { width: w, height: h } = el.viewBox.baseVal;
+      el.setAttribute('width', w);
+      el.setAttribute('height', h);
+      el.style.removeProperty('max-width');
+      const xml = new win.XMLSerializer().serializeToString(el); // <br> and friends need closing for <img>
+      return { src: `data:image/svg+xml;base64,${base64(xml)}`, w, h };
+    } catch (err) {
+      return { error: String(err.message || err) };
+    } finally {
+      win?.document.getElementById(id)?.remove();
+      win?.document.getElementById(`d${id}`)?.remove();
+    }
+  }
+
+  // Natural size by default; fit to the page only when that keeps at least 80% of the size.
+  function paint(fig, r) {
+    const box = fig.querySelector('.diagram-scroll');
+    if (r.error) {
+      const pre = document.createElement('pre');
+      pre.className = 'diagram-error';
+      pre.textContent = `mermaid: ${r.error}`;
+      box.replaceChildren(pre);
+      return;
+    }
+    const img = new Image();
+    img.alt = 'diagram';
+    img.width = r.w;
+    img.height = r.h;
+    img.src = r.src;
+    box.replaceChildren(img);
+    const room = box.clientWidth - 32;
+    const auto = r.w > room && room / r.w >= 0.8;
+    const key = fig.dataset.mermaid;
+    fig.classList.toggle('fit', fitChoice.has(key) ? fitChoice.get(key) : auto);
+  }
+
+  function drawFigures() {
+    const theme = mermaidTheme();
+    const waits = [];
+    for (const fig of main.querySelectorAll('figure[data-mermaid]')) {
+      const source = fig.dataset.mermaid;
+      const key = `${theme}\0${source}`;
+      if (done.has(key)) { paint(fig, done.get(key)); continue; }
+      fig.querySelector('.diagram-scroll').innerHTML = '<span class="diagram-pending">rendering diagram...</span>';
+      if (!inflight.has(key)) {
+        inflight.set(key, (queue = queue.then(() => draw(theme, source))).then((r) => {
+          done.set(key, r);
+          inflight.delete(key);
+          return r;
+        }));
+      }
+      waits.push(inflight.get(key).then((r) => fig.isConnected && paint(fig, r)));
+    }
+    return Promise.all(waits);
+  }
+  dark.addEventListener('change', drawFigures);
+
+  // ---- diagram overlay: wheel or pinch zooms around the pointer, drag pans -----------------------------
+
+  let overlay = null;
+
+  function closeOverlay() {
+    overlay?.remove();
+    overlay = null;
+  }
+
+  function expand(fig) {
+    const r = done.get(`${mermaidTheme()}\0${fig.dataset.mermaid}`);
+    if (!r || r.error) return;
+    closeOverlay();
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-label', 'Diagram');
+    ov.innerHTML = '<div class="overlay-tools">'
+      + '<button type="button" data-act="out" title="Zoom out (-)">-</button>'
+      + '<button type="button" data-act="in" title="Zoom in (+)">+</button>'
+      + '<button type="button" data-act="fit" title="Fit to the window (0)">Fit</button>'
+      + '<button type="button" data-act="close" title="Close (Esc)">Close</button></div>'
+      + '<div class="overlay-stage"><img alt="diagram"></div>';
+    const stage = ov.querySelector('.overlay-stage');
+    const img = ov.querySelector('img');
+    img.src = r.src;
+    let scale = 1;
+    let x = 0;
+    let y = 0;
+    // Sizing the <img> instead of scaling it keeps a vector diagram sharp at any zoom.
+    const apply = () => {
+      img.width = r.w * scale;
+      img.height = r.h * scale;
+      img.style.transform = `translate(${x}px, ${y}px)`;
+    };
+    const fit = () => {
+      scale = Math.min((stage.clientWidth * 0.94) / r.w, (stage.clientHeight * 0.94) / r.h, 3);
+      x = (stage.clientWidth - r.w * scale) / 2;
+      y = (stage.clientHeight - r.h * scale) / 2;
+      apply();
+    };
+    const zoomAt = (factor, cx, cy) => {
+      const next = Math.min(Math.max(scale * factor, 0.05), 24);
+      const k = next / scale;
+      x = cx - (cx - x) * k;
+      y = cy - (cy - y) * k;
+      scale = next;
+      apply();
+    };
+    const zoomCenter = (factor) => zoomAt(factor, stage.clientWidth / 2, stage.clientHeight / 2);
+
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const box = stage.getBoundingClientRect();
+      zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), e.clientX - box.left, e.clientY - box.top);
+    }, { passive: false });
+    let drag = null;
+    stage.addEventListener('pointerdown', (e) => {
+      drag = { px: e.clientX, py: e.clientY };
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add('dragging');
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      x += e.clientX - drag.px;
+      y += e.clientY - drag.py;
+      drag = { px: e.clientX, py: e.clientY };
+      apply();
+    });
+    const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+    ov.querySelector('.overlay-tools').addEventListener('click', (e) => {
+      const act = e.target.closest('button')?.dataset.act;
+      if (act === 'in') zoomCenter(1.25);
+      else if (act === 'out') zoomCenter(0.8);
+      else if (act === 'fit') fit();
+      else if (act === 'close') closeOverlay();
+    });
+    ov.keys = (e) => {
+      if (e.key === 'Escape') closeOverlay();
+      else if (e.key === '+' || e.key === '=') zoomCenter(1.25);
+      else if (e.key === '-') zoomCenter(0.8);
+      else if (e.key === '0') fit();
+      else return false;
+      return true;
+    };
+    document.body.append(ov);
+    overlay = ov;
+    fit();
+  }
+
+  // ---- links: where an href goes, rewritten once per render ---------------------------------------------
+
+  const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+  // A relative href as an absolute path on disk, or null when it is not one (anchors, URLs).
+  function localTarget(href, doc) {
+    if (!href || href.startsWith('#') || href.startsWith('//') || SCHEME.test(href)) return null;
+    const m = /^([^?#]*)([?#].*)?$/.exec(href);
+    let rel;
+    try { rel = decodeURIComponent(m[1]); } catch { return null; }
+    if (!rel) return null;
+    // A leading slash means the root of the project, as on GitHub.
+    const abs = normalize(rel.startsWith('/') ? `${doc.root}/${rel}` : `${docDir(doc)}/${rel}`);
+    return { abs, suffix: m[2] || '' };
+  }
+
+  const filesUrl = (doc, t) => `files/${encodeRel(t.abs.slice(doc.root.replace(/\/$/, '').length + 1))}${t.suffix}`;
+
+  // Markdown links and raw HTML get the same treatment, on the inert fragment before it is shown.
+  function fixup(frag, doc) {
+    for (const a of frag.querySelectorAll('a[href]')) {
+      const href = a.getAttribute('href');
+      if (/^(https?:|mailto:)/i.test(href)) { a.dataset.external = '1'; continue; }
+      const t = localTarget(href, doc);
+      if (!t) continue;
+      if (/\.(md|markdown)$/i.test(t.abs)) {
+        const hash = t.suffix.startsWith('#') ? t.suffix.slice(1) : '';
+        a.dataset.path = t.abs;
+        a.dataset.hash = hash;
+        a.setAttribute('href', `#${hash}`);
+      } else if (under(doc.root, t.abs)) {
+        a.setAttribute('href', filesUrl(doc, t));
+        a.target = '_blank';
+        a.rel = 'noopener';
+      } else {
+        a.classList.add('missing');
+        a.title = 'outside the previewed folder';
+        a.setAttribute('href', '#');
+      }
+    }
+    for (const el of frag.querySelectorAll('img[src], video[src], audio[src], source[src]')) {
+      const t = localTarget(el.getAttribute('src'), doc);
+      if (t && under(doc.root, t.abs)) el.setAttribute('src', filesUrl(doc, t));
+    }
+    for (const code of frag.querySelectorAll('pre > code')) {
+      const pre = code.parentNode;
+      const wrap = document.createElement('div');
+      wrap.className = 'code';
+      pre.replaceWith(wrap);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy';
+      btn.textContent = 'Copy';
+      btn.setAttribute('aria-label', 'Copy code');
+      wrap.append(pre, btn);
+    }
+    for (const fig of frag.querySelectorAll('figure.diagram')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'expand';
+      btn.textContent = 'Expand';
+      btn.title = 'Open the diagram full size';
+      fig.append(btn);
+    }
+    return applyWikilinks(frag, doc);
+  }
+
+  // ---- wikilinks: pending until the resolver answers ------------------------------------------------------
+
+  const resolved = new Map(); // directory + destination -> {r, at, stale}
+  const asking = new Set();
+  const keyOf = (doc, dest) => `${docDir(doc)}\0${dest}`;
+  const needsAsk = (e) => !e || e.stale || ((e.r.missing || e.r.error) && Date.now() - e.at > 5000);
+
+  function styleWikilink(a, r) {
+    a.classList.remove('pending', 'missing', 'ambiguous');
+    a.removeAttribute('title');
+    delete a.dataset.path;
+    if (!r || r.error) {
+      a.classList.add('pending');
+      if (r) a.title = `the resolver failed: ${r.error}`;
+    } else if (r.path) {
+      a.dataset.path = r.path;
+      a.title = r.title || r.path;
+    } else if (r.missing) {
+      a.classList.add('missing');
+      a.title = 'no such note';
+    } else {
+      a.classList.add('ambiguous');
+      a.title = `ambiguous: ${(r.candidates || []).map((c) => c.title || c.path).join(', ')}`;
+    }
+  }
+
+  // Styles every wikilink in `scope` from what is known; returns the destinations still to ask.
+  function applyWikilinks(scope, doc) {
+    const ask = new Map();
+    for (const a of scope.querySelectorAll('a.wikilink[data-dest]')) {
+      const dest = a.dataset.dest;
+      const k = keyOf(doc, dest);
+      const e = resolved.get(k);
+      styleWikilink(a, e?.r);
+      if (needsAsk(e) && !asking.has(k) && !ask.has(dest)) {
+        ask.set(dest, a.dataset.anchor ? { dest, anchor: a.dataset.anchor } : { dest });
+      }
+    }
+    return [...ask.values()];
+  }
+
+  async function resolveLinks(doc, links) {
+    if (!links.length) return;
+    const keys = links.map((l) => keyOf(doc, l.dest));
+    keys.forEach((k) => asking.add(k));
+    try {
+      const r = await post('api/resolve', { from: doc.path, links });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const results = await r.json();
+      keys.forEach((k, i) => resolved.set(k, { r: results[i] || { error: 'no answer' }, at: Date.now() }));
+    } catch (err) {
+      keys.forEach((k) => resolved.set(k, { r: { error: String(err.message || err) }, at: Date.now() }));
+    } finally {
+      keys.forEach((k) => asking.delete(k));
+    }
+    if (shown) applyWikilinks(main, shown);
+  }
+
+  // ---- showing a document -------------------------------------------------------------------------------
+
+  function show(doc, { keepScroll = false, hash = '', recvAt = Date.now() } = {}) {
+    const t0 = performance.now();
+    const y = scrollY;
+    const r = mdrender.render(doc.text, { titleHint: doc.title_hint });
+    const tpl = document.createElement('template'); // inert: images do not load before they are rewritten
+    tpl.innerHTML = r.html;
+    const ask = fixup(tpl.content, doc);
+    main.replaceChildren(tpl.content);
+    nav.innerHTML = r.nav;
+    shown = { ...doc, title: r.title };
+    document.title = titleEl.textContent = r.title;
+    editBtn.hidden = !doc.path;
+    if (hash) scrollToId(hash);
+    else scrollTo(0, keepScroll ? y : 0);
+    const timing = { path: doc.path, recvAt, domMs: performance.now() - t0 };
+    window.__timings.push(timing);
+    drawFigures().then(() => { timing.diagramsMs = performance.now() - t0; });
+    resolveLinks(doc, ask);
+    spy();
+    requestAnimationFrame(() => { timing.paintAt = Date.now(); });
+  }
+
+  function scrollToId(hash) {
+    let id = hash;
+    try { id = decodeURIComponent(hash); } catch { /* use it as written */ }
+    document.getElementById(id)?.scrollIntoView();
+  }
+
+  // The cursor line picks the last block that starts at or above it; it lands a third down the window.
+  function follow(line) {
+    if (!shown || !editor || shown.fromLink || shown.path !== editor.path) return;
+    let best;
+    let bestLine = -1;
+    for (const el of main.querySelectorAll('[data-line]')) {
+      const n = Number(el.dataset.line);
+      if (n <= line && n >= bestLine) { best = el; bestLine = n; }
+    }
+    scrollTo({ top: best ? best.getBoundingClientRect().top + scrollY - innerHeight / 3 : 0, behavior: 'instant' });
+  }
+
+  async function fetchDoc(path) {
+    const r = await fetch(`api/file?path=${encodeURIComponent(path)}`);
+    if (!r.ok) throw new Error(await r.text());
+    return {
+      path, text: await r.text(), root: editor?.root ?? shown.root, fromLink: true,
+      title_hint: path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, ''),
+    };
+  }
+
+  async function openFile(path, hash, link) {
+    let doc;
+    try {
+      doc = await fetchDoc(path);
+    } catch (err) {
+      if (link) {
+        link.classList.add('missing');
+        link.title = `cannot open: ${err.message}`;
+      }
+      return;
+    }
+    history.pushState({ path, hash }, '', `?note=${encodeURIComponent(path)}`);
+    show(doc, { hash });
+  }
+
+  addEventListener('popstate', async (e) => {
+    const s = e.state;
+    if (s?.path) {
+      try { show(await fetchDoc(s.path), { hash: s.hash }); } catch (err) { statusEl.textContent = err.message; }
+    } else if (editor) {
+      show(editor);
+    }
+  });
+
+  // ---- outline: a sidebar when the window is wide enough, a button and an overlay when not ---------------
+
+  const wide = matchMedia(`(min-width: ${config.tocMinWidth}px)`);
+  function layout() {
+    html.classList.toggle('narrow', !wide.matches);
+    outlineBtn.hidden = wide.matches;
+    if (wide.matches) html.classList.remove('outline-open');
+  }
+  wide.addEventListener('change', layout);
+  layout();
+  outlineBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    html.classList.toggle('outline-open');
+  });
+
+  // The section being read is the last h2 or h3 that has reached the top.
+  let spyQueued = false;
+  function spy() {
+    if (spyQueued) return;
+    spyQueued = true;
+    requestAnimationFrame(() => {
+      spyQueued = false;
+      let cur;
+      for (const h of main.querySelectorAll('h2[id], h3[id]')) {
+        if (h.getBoundingClientRect().top > 90) break;
+        cur = h;
+      }
+      nav.querySelector('.current')?.classList.remove('current');
+      const a = cur && nav.querySelector(`a[href="#${CSS.escape(cur.id)}"]`);
+      if (!a) return;
+      a.classList.add('current');
+      const nr = nav.getBoundingClientRect();
+      const ar = a.getBoundingClientRect();
+      if (ar.top < nr.top + 8 || ar.bottom > nr.bottom - 8) nav.scrollTop += ar.top - nr.top - nr.height / 3;
+    });
+  }
+  addEventListener('scroll', spy, { passive: true });
+
+  // ---- clicks -------------------------------------------------------------------------------------------------
+
+  let candidates = null;
+  const closeCandidates = () => { candidates?.remove(); candidates = null; };
+
+  function showCandidates(a) {
+    const list = resolved.get(keyOf(shown, a.dataset.dest))?.r.candidates || [];
+    const box = document.createElement('div');
+    box.className = 'candidates';
+    for (const c of list) {
+      const item = document.createElement('a');
+      item.href = '#';
+      item.dataset.path = c.path;
+      item.dataset.hash = a.dataset.hash || '';
+      item.textContent = c.title || c.path;
+      item.title = c.path;
+      box.append(item);
+    }
+    const r = a.getBoundingClientRect();
+    box.style.left = `${r.left + scrollX}px`;
+    box.style.top = `${r.bottom + scrollY + 4}px`;
+    document.body.append(box);
+    candidates = box;
+  }
+
+  // The browser clipboard first; Neovim's register when the browser refuses (a terminal-drawn one may).
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return 'clipboard';
+    } catch { /* refused or unavailable */ }
+    try {
+      return (await post('api/copy', { text })).ok ? 'neovim' : null;
+    } catch { return null; }
+  }
+
+  async function copyClick(btn) {
+    const via = await copyText(btn.parentNode.querySelector('code').textContent);
+    btn.dataset.via = via || '';
+    btn.textContent = via ? 'Copied' : 'Copy failed';
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    const copyBtn = t.closest('button.copy');
+    if (copyBtn) return void copyClick(copyBtn);
+    const expandBtn = t.closest('button.expand');
+    if (expandBtn) return void expand(expandBtn.closest('figure'));
+    if (!t.closest('.candidates')) closeCandidates();
+    const a = t.closest('a');
+    if (!a) {
+      if (!t.closest('#outline')) html.classList.remove('outline-open');
+      const fig = t.closest('figure.diagram');
+      if (fig) {
+        fig.classList.toggle('fit');
+        fitChoice.set(fig.dataset.mermaid, fig.classList.contains('fit'));
+      }
+      return;
+    }
+    if (a.dataset.external) {
+      e.preventDefault();
+      post('api/open', { url: a.href });
+    } else if (a.classList.contains('ambiguous')) {
+      e.preventDefault();
+      showCandidates(a);
+    } else if (a.dataset.path) {
+      e.preventDefault();
+      closeCandidates();
+      openFile(a.dataset.path, a.dataset.hash || '', a);
+    } else if (a.dataset.dest) {
+      e.preventDefault(); // a wikilink that is pending or missing goes nowhere
+    } else if (a.getAttribute('href')?.startsWith('#')) {
+      e.preventDefault();
+      const hash = a.getAttribute('href').slice(1);
+      if (hash) scrollToId(hash);
+      if (nav.contains(a)) html.classList.remove('outline-open');
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (overlay) {
+      if (overlay.keys(e)) e.preventDefault();
+    } else if (e.key === 'Escape') {
+      closeCandidates();
+      html.classList.remove('outline-open');
+    }
+  });
+
+  // ---- header -----------------------------------------------------------------------------------------------
+
+  function setFollow(on) {
+    following = on;
+    followBtn.textContent = `Follow: ${on ? 'on' : 'off'}`;
+    followBtn.setAttribute('aria-pressed', String(on));
+    followBtn.classList.toggle('on', on);
+  }
+  setFollow(true);
+  followBtn.addEventListener('click', () => post('api/follow', { on: !following }));
+  editBtn.addEventListener('click', () => shown?.path && post('api/edit', { path: shown.path }));
+
+  // ---- events from Neovim ---------------------------------------------------------------------------------------
+
+  const events = new EventSource('api/events'); // reconnects by itself and gets the current document again
+  events.onopen = () => { if (!stopped) statusEl.textContent = ''; html.classList.remove('offline'); };
+  events.onerror = () => { if (!stopped) { statusEl.textContent = 'Reconnecting...'; html.classList.add('offline'); } };
+  events.addEventListener('doc', (e) => {
+    const recvAt = Date.now();
+    const doc = JSON.parse(e.data);
+    const sameBuffer = editor?.path === doc.path;
+    if (!sameBuffer) cursorLine = null;
+    // An edit or a reconnect: same buffer keeps its scroll, a buffer switch or a link target starts at the top.
+    const keepScroll = !!shown && !shown.fromLink && shown.path === doc.path;
+    if (location.search) history.replaceState(null, '', location.pathname);
+    editor = doc;
+    show(doc, { keepScroll, recvAt });
+    if (cursorLine !== null) follow(cursorLine);
+  });
+  events.addEventListener('cursor', (e) => {
+    cursorLine = JSON.parse(e.data).line;
+    follow(cursorLine);
+  });
+  events.addEventListener('follow', (e) => setFollow(JSON.parse(e.data).on));
+  // The resolver's answers are stale (a file was saved): ask again, showing the old answers meanwhile.
+  events.addEventListener('forget', () => {
+    for (const e of resolved.values()) e.stale = true;
+    if (shown) resolveLinks(shown, applyWikilinks(main, shown));
+  });
+  events.addEventListener('close', () => {
+    stopped = true;
+    events.close();
+    statusEl.textContent = 'Preview stopped';
+    html.classList.add('stopped');
+    try { window.close(); } catch { /* only windows a script opened can close */ }
+  });
+})();

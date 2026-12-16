@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-theme="__THEME__" data-config="__CONFIG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>markdown-browser</title>
+<link rel="stylesheet" href="assets/page.css">
+</head>
+<body>
+<header id="bar">
+  <button id="outline-btn" type="button" hidden>Outline</button>
+  <span id="title"></span>
+  <span id="status" role="status"></span>
+  <button id="edit-btn" type="button" hidden title="Open this file in Neovim">Edit</button>
+  <button id="follow-btn" type="button" title="Follow the buffer Neovim is showing">Follow</button>
+</header>
+<div class="layout"><nav id="outline" aria-label="Outline"></nav><main><p class="muted">Waiting for Neovim...</p></main></div>
+<script src="assets/markdown-it.umd.min.js"></script>
+<script src="assets/markdown-it-footnote.min.js"></script>
+<script src="assets/js-yaml.umd.min.js"></script>
+<script src="assets/render.js"></script>
+<script src="assets/page.js"></script>
+</body>
+</html>
