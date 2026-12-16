@@ -117,7 +117,8 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 - **Outline**: the h2 and h3 headings. The icon toggles it at any width. It starts as a sidebar when the window is
   at least `toc.min_width` px wide; on narrower panes it opens as an overlay and closes when you select a heading.
   Hiding the sidebar on a wide pane lets paragraphs use the full content width.
-- **Typography** uses GitHub Markdown’s system font stacks. Inline code has a subtle neutral background.
+- **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
+  typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
 - **Code blocks** show the fence language and highlight supported languages offline. Untagged or unsupported
   blocks stay plain. The GitHub copy icon copies the original code via `navigator.clipboard`, falling back to
   Neovim's `+` register through the server.
