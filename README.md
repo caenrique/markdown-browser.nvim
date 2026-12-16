@@ -115,7 +115,8 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   The edit, theme, and outline buttons sit to its right. **Open in Neovim** edits the file currently in the preview
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
-- **Outline**: the document title (back to the top), followed by h2 and h3 headings. The icon toggles it at any width.
+- **Outline**: right-aligned entries for the document title (back to the top), followed by h2 and h3 headings.
+  The icon toggles it at any width.
   At `toc.min_width` px or wider it starts as a right sidebar; in narrower panes it opens as a right-hand drawer.
   The document is centered in the available space, with a maximum content width of 1000 px.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):

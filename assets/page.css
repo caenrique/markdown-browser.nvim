@@ -45,10 +45,10 @@ html.stopped main { opacity:.45; }
 
 /* outline: a column when the window is wide enough (page.js sets .narrow), an overlay otherwise */
 html:not(.narrow).outline-open .layout { display:grid; grid-template-columns:minmax(0, 1fr) 280px; }
-#outline { position:sticky; top:0; height:100dvh; overflow:auto; padding:24px 16px; border-left:1px solid var(--border); font-size:13px; }
+#outline { position:sticky; top:0; height:100dvh; overflow:auto; padding:24px 16px; font-size:13px; text-align:right; }
 nav ul { list-style:none; margin:0; padding:0; }
 nav li.l1 { margin-bottom:6px; font-weight:600; }
-nav li.l3 { padding-left:14px; }
+nav li.l3 { padding-right:14px; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { font-weight:600; }
