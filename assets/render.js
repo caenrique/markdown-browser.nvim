@@ -10,7 +10,7 @@
         ? window.hljs.highlight(text, { language, ignoreIllegals: true }).value
         : '';
     },
-  }).use(window.markdownitFootnote);
+  }).use(window.markdownitFootnote).use(window.markdownitEmoji, { shortcuts: {} });
   const esc = md.utils.escapeHtml;
 
   // GitHub-style slug, shared by heading ids and [[note#heading]] anchors.
@@ -24,7 +24,7 @@
     for (let i = 0; i < t.length; i++) {
       if (t[i].type !== 'heading_open') continue;
       const label = t[i + 1].children
-        .filter((c) => ['text', 'code_inline', 'wikilink'].includes(c.type))
+        .filter((c) => ['text', 'code_inline', 'wikilink', 'emoji'].includes(c.type))
         .map((c) => c.content)
         .join('');
       const base = slugify(label) || 'section';

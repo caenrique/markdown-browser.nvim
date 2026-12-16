@@ -99,6 +99,7 @@ Server.__index = Server
 ---@field follow fun(on: boolean)
 ---@field theme fun(mode: string, cb: fun(ok: boolean)): boolean
 ---@field outline fun(layout: string, open: boolean, cb: fun(ok: boolean)): boolean
+---@field badge fun(request: { url: string, branch: string?, event: string? }, cb: fun(status: string?))
 ---@field copy fun(text: string)
 ---@field open fun(url: string)
 ---@field edit fun(real: string, cb: fun(ok: boolean))
@@ -260,6 +261,20 @@ function API.outline(self, client, body)
     if saved then self:json(client, 200, { ok = true })
     else self:reply(client, 500, "could not save outline preference") end
   end)
+end
+
+function API.badge(self, client, body)
+  local function valid_filter(value)
+    return value == nil or type(value) == "string" and #value <= 255 and not value:find("%c")
+  end
+  if type(body.url) ~= "string" or #body.url > 2048 or not valid_filter(body.branch) or not valid_filter(body.event) then
+    return false
+  end
+  self.app.badge(body, function(status)
+    if status then self:json(client, 200, { status = status })
+    else self:reply(client, 404, "workflow status unavailable") end
+  end)
+  return true
 end
 
 function API.copy(self, client, body)

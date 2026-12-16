@@ -1,6 +1,7 @@
 local openers = require("markdown-browser.openers")
 local resolve = require("markdown-browser.resolve")
 local server = require("markdown-browser.server")
+local badges = require("markdown-browser.badges")
 
 local uv = vim.uv
 local M = {}
@@ -183,6 +184,18 @@ local function new_app(template)
         cb(saved)
       end)
       return true
+    end,
+    badge = function(request, cb)
+      local s = S
+      local root = s and s.root_real
+      if not root then return cb(nil) end
+      vim.schedule(function()
+        if S ~= s then return end
+        if s.root_real ~= root then return cb(nil) end
+        badges.lookup(root, request, function(status)
+          if S == s then cb(s.root_real == root and status or nil) end
+        end)
+      end)
     end,
     copy = function(text)
       vim.schedule(function()

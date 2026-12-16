@@ -318,6 +318,43 @@
 
   const filesUrl = (doc, t) => `files/${encodeRel(t.abs.slice(doc.root.replace(/\/$/, '').length + 1))}${t.suffix}`;
 
+  // shortcut: workflow statuses are cached for this preview page; reload for a fresh status.
+  const badgeRequests = new Map();
+  const workflowBadge = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+\/actions\/workflows\/[\w.-]+\.ya?ml\/badge\.svg(?:[?#]|$)/;
+  const xmlText = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+  function watchWorkflowBadge(img, root) {
+    const src = img.getAttribute('src');
+    if (!workflowBadge.test(src)) return;
+    img.addEventListener('error', async () => {
+      const key = `${root}\0${src}`;
+      if (!badgeRequests.has(key)) {
+        let url;
+        try { url = new URL(src); } catch { return; }
+        const branch = url.searchParams.get('branch') || undefined;
+        const event = url.searchParams.get('event') || undefined;
+        badgeRequests.set(key, post('api/badge', { url: url.origin + url.pathname, branch, event })
+          .then(async (r) => r.ok ? (await r.json()).status : null).catch(() => null));
+      }
+      const status = await badgeRequests.get(key);
+      if (!img.isConnected) return;
+      if (typeof status !== 'string' || !/^[a-z_]{1,32}$/.test(status)) {
+        img.title = 'Workflow status unavailable through GitHub CLI';
+        return;
+      }
+      const colors = { success: '#238636', failure: '#cf222e', timed_out: '#cf222e', in_progress: '#9a6700', queued: '#9a6700' };
+      const text = status === 'success' ? 'passing' : status === 'failure' ? 'failing' : status.replaceAll('_', ' ');
+      const label = img.alt || 'workflow';
+      const left = 7 * label.length + 12, right = 7 * text.length + 12;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${left + right}" height="20">`
+        + `<path fill="#555" d="M0 0h${left}v20H0z"/><path fill="${colors[status] || '#656d76'}" d="M${left} 0h${right}v20H${left}z"/>`
+        + `<g fill="#fff" font-family="monospace" font-size="11" text-anchor="middle">`
+        + `<text x="${left / 2}" y="14">${xmlText(label)}</text><text x="${left + right / 2}" y="14">${text}</text></g></svg>`;
+      img.alt = img.title = `${label}: ${text}`;
+      img.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    }, { once: true });
+  }
+
   // Markdown links and raw HTML get the same treatment, on the inert fragment before it is shown.
   function fixup(frag, doc) {
     for (const a of frag.querySelectorAll('a[href]')) {
@@ -343,6 +380,7 @@
     for (const el of frag.querySelectorAll('img[src], video[src], audio[src], source[src]')) {
       const t = localTarget(el.getAttribute('src'), doc);
       if (t && under(doc.root, t.abs)) el.setAttribute('src', filesUrl(doc, t));
+      else if (el.tagName === 'IMG') watchWorkflowBadge(el, doc.root);
     }
     for (const code of frag.querySelectorAll('pre > code')) {
       const pre = code.parentNode;
