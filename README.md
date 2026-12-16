@@ -129,9 +129,10 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   The menu's **Front matter** entry shows all fields in the original YAML.
 - GitHub-flavoured Markdown: tables, task lists, strikethrough, autolinks, footnotes, GitHub-style heading ids,
   and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.
-- **Links**: `#anchor` scrolls; relative Markdown links (also in raw HTML) open in the page; other local files open
-  in a new browser tab and images show inline; `http`, `https` and `mailto` go to `vim.ui.open`. `/path` is
-  relative to the root, as on GitHub. Links outside the root are marked.
+- **Links**: Markdown headings show a link icon on hover or keyboard focus. Clicking it adds `#anchor` to the URL
+  and scrolls to the heading. Relative Markdown links (also in raw HTML) open in the page; other local files open
+  in a new browser tab and images show inline; `http`, `https` and `mailto` go to `vim.ui.open`.
+  `/path` is relative to the root, as on GitHub. Links outside the root are marked.
 - **Themes**: `auto` follows `prefers-color-scheme`; mermaid follows the theme.
 - If the connection drops the header says "Reconnecting..." and the page gets the current document again on
   reconnect.

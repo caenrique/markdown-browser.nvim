@@ -435,18 +435,38 @@
       }
       return;
     }
-    history.pushState({ path, hash }, '', `?note=${encodeURIComponent(path)}`);
-    show(doc, { hash });
+    const url = new URL(location.href);
+    url.searchParams.set('note', path);
+    url.hash = hash;
+    history.pushState(null, '', url);
+    show(doc, { hash: url.hash.slice(1) });
   }
 
-  addEventListener('popstate', async (e) => {
-    const s = e.state;
-    if (s?.path) {
-      try { show(await fetchDoc(s.path), { hash: s.hash }); } catch (err) { statusEl.textContent = err.message; }
-    } else if (editor) {
-      show(editor);
+  async function restoreLocation() {
+    if (!editor) return;
+    const url = new URL(location.href);
+    const path = url.searchParams.get('note');
+    const hash = url.hash.slice(1);
+    if (shown && (shown.fromLink ? shown.path : null) === path) {
+      if (hash) scrollToId(hash);
+      else scrollTo(0, 0);
+    } else if (path) {
+      try {
+        const doc = await fetchDoc(path);
+        if (url.href === location.href) show(doc, { hash });
+      } catch (err) {
+        if (url.href !== location.href) return;
+        if (!shown) {
+          history.replaceState(null, '', url.pathname);
+          show(editor);
+        }
+        statusEl.textContent = err.message;
+      }
+    } else {
+      show(editor, { hash });
     }
-  });
+  }
+  addEventListener('popstate', restoreLocation);
 
   // ---- outline: a sidebar when the window is wide enough, a button and an overlay when not ---------------
 
@@ -568,9 +588,12 @@
     } else if (a.dataset.dest) {
       e.preventDefault(); // a wikilink that is pending or missing goes nowhere
     } else if (a.getAttribute('href')?.startsWith('#')) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
       e.preventDefault();
-      const hash = a.getAttribute('href').slice(1);
-      if (hash) scrollToId(hash);
+      if (a.hash) {
+        if (a.hash !== location.hash) history.pushState(null, '', a.hash);
+        scrollToId(a.hash.slice(1));
+      }
       if (!wide.matches && nav.contains(a)) setOutline(false);
     }
   });
@@ -624,12 +647,15 @@
     const doc = JSON.parse(e.data);
     const sameBuffer = editor?.path === doc.path;
     if (!sameBuffer) cursorLine = null;
-    // An edit or a reconnect: same buffer keeps its scroll, a buffer switch or a link target starts at the top.
+    const firstDoc = !editor;
     const keepScroll = !!shown && !shown.fromLink && shown.path === doc.path;
-    if (location.search) history.replaceState(null, '', location.pathname);
+    if (!firstDoc && !keepScroll && (location.search || location.hash)) {
+      history.replaceState(null, '', location.pathname);
+    }
     editor = doc;
     try {
-      show(doc, { keepScroll, recvAt });
+      if (firstDoc && location.search) void restoreLocation();
+      else show(doc, { keepScroll, hash: firstDoc ? location.hash.slice(1) : '', recvAt });
       if (cursorLine !== null) follow(cursorLine);
     } catch (err) {
       console.error(err);
@@ -637,8 +663,10 @@
     }
   });
   events.addEventListener('cursor', (e) => {
+    // On a deep link, the initial cursor replay must not jump away from the heading.
+    const initialAnchor = cursorLine === null && location.hash;
     cursorLine = JSON.parse(e.data).line;
-    follow(cursorLine);
+    if (!initialAnchor) follow(cursorLine);
   });
   events.addEventListener('follow', (e) => setFollow(JSON.parse(e.data).on));
   // The resolver's answers are stale (a file was saved): ask again, showing the old answers meanwhile.

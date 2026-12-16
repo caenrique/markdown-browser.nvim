@@ -45,7 +45,7 @@ nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; 
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { font-weight:600; }
 html.narrow #outline { position:fixed; top:44px; left:0; right:0; bottom:0; height:auto; z-index:9; background:var(--bg); padding:16px 24px; border:0; font-size:15px; }
-html.narrow main { padding:16px; }
+html.narrow main { padding:16px; padding-inline-start:24px; }
 
 main { padding:32px 32px 96px; min-width:0; overflow-wrap:break-word; }
 html:is(.narrow, .outline-open) main > :not(.diagram):not(.table-scroll) { max-width:1000px; }
@@ -57,6 +57,13 @@ main > :last-child { margin-bottom:0; }
 main a[href]:not(.wikilink) { text-decoration:none; }
 main a[href]:not(.wikilink):hover { text-decoration:underline; }
 main :where(h1, h2, h3, h4, h5, h6) { margin:24px 0 16px; font-weight:600; line-height:1.25; }
+main :has(> .heading-link) { position:relative; }
+.heading-link { position:absolute; inset-block-start:0; inset-inline-end:100%; display:grid; place-items:center; height:1lh; padding-inline-end:4px; color:inherit; }
+.heading-link svg { fill:currentColor; }
+@media (hover:hover) {
+  .heading-link { opacity:0; }
+  :hover > .heading-link, .heading-link:focus-visible { opacity:1; }
+}
 main :is(h1, h2) { border-bottom:1px solid var(--border-muted); padding-bottom:.3em; }
 main h1 { font-size:2em; }
 main h2 { font-size:1.5em; }

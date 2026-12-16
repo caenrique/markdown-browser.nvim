@@ -19,7 +19,7 @@
 
   // Heading ids and the h2/h3 outline.
   md.core.ruler.push('heading_ids', (state) => {
-    const used = new Map();
+    const used = new Set();
     const t = state.tokens;
     for (let i = 0; i < t.length; i++) {
       if (t[i].type !== 'heading_open') continue;
@@ -27,16 +27,26 @@
         .filter((c) => ['text', 'code_inline', 'wikilink'].includes(c.type))
         .map((c) => c.content)
         .join('');
-      let slug = slugify(label);
-      const n = used.get(slug) || 0;
-      used.set(slug, n + 1);
-      if (n) slug = `${slug}-${n}`;
+      const base = slugify(label) || 'section';
+      let slug = base;
+      for (let n = 1; used.has(slug); n++) slug = `${base}-${n}`;
+      used.add(slug);
       t[i].attrSet('id', slug);
+      t[i].meta = label;
       const level = Number(t[i].tag.slice(1));
       if (level === 2 || level === 3) state.env.outline.push({ level, slug, label });
       if (level === 1 && state.env.h1 === undefined) state.env.h1 = label;
     }
   });
+
+  // Primer Octicons link glyph (assets/vendor/OCTICONS-LICENSE).
+  const headingIcon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m7.775 3.275 1.25-1.25a3.5 3.5 0 1 1 4.95 4.95l-2.5 2.5a3.5 3.5 0 0 1-4.95 0 .751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018 1.998 1.998 0 0 0 2.83 0l2.5-2.5a2.002 2.002 0 0 0-2.83-2.83l-1.25 1.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042Zm-4.69 9.64a1.998 1.998 0 0 0 2.83 0l1.25-1.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042l-1.25 1.25a3.5 3.5 0 1 1-4.95-4.95l2.5-2.5a3.5 3.5 0 0 1 4.95 0 .751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018 1.998 1.998 0 0 0-2.83 0l-2.5 2.5a1.998 1.998 0 0 0 0 2.83Z"/></svg>';
+  md.renderer.rules.heading_open = (tokens, idx, opts, _env, self) => {
+    const heading = tokens[idx];
+    return self.renderToken(tokens, idx, opts)
+      + `<a class="heading-link" href="#${encodeURIComponent(heading.attrGet('id'))}"`
+      + ` aria-label="Link to ${esc(heading.meta || 'heading')}">${headingIcon}</a>`;
+  };
 
   // GitHub alerts: a blockquote whose first line is [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or [!CAUTION].
   const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i;
