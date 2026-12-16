@@ -71,6 +71,7 @@ test('linked navigation honors the latest intent and task edits stay in Neovim',
 
   await page.goto(url);
   await heading('Editor').waitFor();
+  assert.equal(await page.locator('#outline-btn').isVisible(), false);
   const finishFirst = await holdSlow();
   // The wikilink both resolves the current file's target and preserves its own fragment.
   await page.locator(`a.wikilink[data-path$="/fast.md"]`).click();
@@ -155,6 +156,8 @@ test('outline keeps the current group heading visible and scrolls independently'
   const list = outline.locator('.outline-links');
   const main = page.locator('main');
   const toggle = page.locator('#outline-btn');
+  const title = page.locator('.document-title h1');
+  const top = page.getByRole('button', { name: 'Go to top', includeHidden: true });
   const link = (id) => list.locator(`a[href="#${id}"]`);
   const go = async (id) => {
     await page.locator(`main #${id}`).evaluate((el) => el.scrollIntoView());
@@ -181,6 +184,8 @@ test('outline keeps the current group heading visible and scrolls independently'
   };
   await page.goto(url);
   await link('compact').waitFor();
+  assert.equal(await list.getByRole('link', { name: 'Reading notes', exact: true }).count(), 0);
+  assert.equal(await top.isVisible(), false);
   const wideBody = await main.boundingBox();
   assert.equal((await outline.boundingBox()).x, 0);
   assert.ok(Math.abs(wideBody.x + wideBody.width / 2 - page.viewportSize().width / 2) <= 1);
@@ -196,6 +201,16 @@ test('outline keeps the current group heading visible and scrolls independently'
   await go('standalone');
   await assertVisible('standalone');
   await assertWheelContained();
+  await link('standalone').click();
+  assert.equal(new URL(page.url()).hash, '#standalone');
+  const scrolledTitle = await title.boundingBox();
+  assert.ok(scrolledTitle.y + scrolledTitle.height < 0);
+  await top.press('Enter');
+  await top.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.equal(new URL(page.url()).hash, '');
+  assert.equal(await title.evaluate((el) => el === document.activeElement), true);
+  assert.equal(await list.locator('a.current').count(), 0);
 
   await page.setViewportSize({ width: 900, height: 480 });
   await outline.waitFor({ state: 'hidden' });
@@ -208,6 +223,10 @@ test('outline keeps the current group heading visible and scrolls independently'
   await outline.waitFor({ state: 'hidden' });
   const portraitBody = await main.boundingBox();
   await toggle.click();
+  await page.waitForFunction(() => {
+    const header = document.querySelector('.document-header').getBoundingClientRect();
+    return Math.abs(document.querySelector('nav#outline').getBoundingClientRect().top - header.bottom) <= 1;
+  });
   assert.equal((await outline.boundingBox()).x, 0);
   assert.equal((await main.boundingBox()).width, portraitBody.width);
   await go('child-28');

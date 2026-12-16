@@ -202,7 +202,7 @@
       + (tags ? `<ul class="frontmatter-tags" role="list" aria-label="Tags">${tags}</ul>` : '');
     const line = source ? `<div class="frontmatter" data-line="1">${summary}${metadataButton}</div>` : '';
 
-    let nav = `<ul><li class="l1"><a href="#document:top">${esc(title)}</a></li>`;
+    let nav = '';
     const outlineLink = (h) => `<a href="#${esc(h.slug)}">${esc(h.label)}</a>`;
     const subheading = (h) => `<li class="l3">${outlineLink(h)}</li>`;
     for (let i = 0; i < env.outline.length;) {
@@ -219,8 +219,7 @@
       }
       nav += '</li>';
     }
-    nav += '</ul>';
-    return { title, headingId: env.headingId, html: line + html, nav, frontmatter: metadataTable(meta, source) };
+    return { title, headingId: env.headingId, html: line + html, nav: nav ? `<ul>${nav}</ul>` : '', frontmatter: metadataTable(meta, source) };
   }
 
   window.mdrender = { render, slugify };

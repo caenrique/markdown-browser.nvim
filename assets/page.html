@@ -27,7 +27,7 @@
       </g>
     </svg>
   </button>
-  <button id="outline-btn" type="button" aria-controls="outline" aria-label="Toggle outline" aria-expanded="false" data-tooltip>
+  <button id="outline-btn" type="button" aria-controls="outline" aria-label="Toggle outline" aria-expanded="false" data-tooltip hidden>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
       <rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M10 3v10"/>
     </svg>
@@ -45,6 +45,11 @@
   <div class="outline-links"></div>
 </nav>
 </div>
+<button id="top-btn" type="button" aria-label="Go to top" data-tooltip hidden>
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M8 13V3m-4 4 4-4 4 4"/>
+  </svg>
+</button>
 <dialog id="metadata-dialog" aria-labelledby="metadata-title">
   <form method="dialog">
     <h2 id="metadata-title">Front matter</h2>

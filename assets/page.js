@@ -11,6 +11,7 @@
   const statusEl = $('status');
   const outlineBtn = $('outline-btn');
   const outlineClose = $('outline-close');
+  const topBtn = $('top-btn');
   const editBtn = $('edit-btn');
   const themeBtn = $('theme-btn');
   const metadataDialog = $('metadata-dialog');
@@ -491,10 +492,13 @@
       ? tpl.content.getElementById(r.headingId)
       : document.createElement('h1');
     if (!r.headingId) heading.textContent = r.title;
+    heading.tabIndex = -1;
     titleEl.replaceChildren(heading);
     content.replaceChildren(tpl.content);
     if (taskLine) content.querySelector(`input[data-task-line="${CSS.escape(taskLine)}"]`)?.focus({ preventScroll: true });
     outlineLinks.innerHTML = r.nav;
+    outlineBtn.hidden = !r.nav;
+    layout();
     shown = { ...doc, title: r.title };
     document.title = r.title;
     editBtn.hidden = !doc.path;
@@ -518,10 +522,7 @@
     requestAnimationFrame(() => { timing.paintAt = Date.now(); });
   }
 
-  function syncHeaderHeight() {
-    html.style.setProperty('--document-header-height', `${header.offsetHeight}px`);
-  }
-  new ResizeObserver(syncHeaderHeight).observe(header);
+  new ResizeObserver(spy).observe(header);
 
   function scrollToId(hash) {
     let id = hash;
@@ -529,13 +530,12 @@
     const target = document.getElementById(id);
     if (target === main || titleEl.contains(target)) {
       scrollTo(0, 0);
-    } else if (target) {
-      syncHeaderHeight();
-      target.scrollIntoView();
+    } else {
+      target?.scrollIntoView();
     }
   }
 
-  // The cursor line picks the last block that starts at or above it, clear of the sticky title.
+  // The cursor line picks the last block that starts at or above it.
   function follow(line) {
     if (!shown || !editor || shown.fromLink || shown.path !== editor.path) return;
     let best;
@@ -544,8 +544,7 @@
       const n = Number(el.dataset.line);
       if (n <= line && n >= bestLine) { best = el; bestLine = n; }
     }
-    const inset = Math.max(innerHeight / 3, header.offsetHeight + 16);
-    const top = best && !header.contains(best) ? best.getBoundingClientRect().top + scrollY - inset : 0;
+    const top = best && !header.contains(best) ? best.getBoundingClientRect().top + scrollY - innerHeight / 3 : 0;
     scrollTo({ top, behavior: 'instant' });
   }
 
@@ -621,7 +620,13 @@
     spy();
   }).observe(nav, { box: 'border-box' });
   function setOutline(open) {
-    if (!open && nav.contains(document.activeElement)) outlineBtn.focus({ preventScroll: true });
+    if (!open && nav.contains(document.activeElement)) {
+      if (outlineBtn.getBoundingClientRect().bottom > 0) outlineBtn.focus({ preventScroll: true });
+      else if (scrollY > 0) {
+        topBtn.hidden = false;
+        topBtn.focus({ preventScroll: true });
+      }
+    }
     nav.hidden = !open;
     outlineBtn.setAttribute('aria-expanded', String(open));
   }
@@ -637,7 +642,7 @@
   }
   function layout() {
     html.classList.toggle('portrait', portrait.matches);
-    setOutline(portrait.matches ? outlinePrefs.portrait ?? false : outlinePrefs.landscape ?? roomy.matches);
+    setOutline(!outlineBtn.hidden && (portrait.matches ? outlinePrefs.portrait ?? false : outlinePrefs.landscape ?? roomy.matches));
   }
   roomy.addEventListener('change', layout);
   portrait.addEventListener('change', layout);
@@ -656,30 +661,35 @@
     if (atEdge || !outlineLinks.contains(e.target)) e.preventDefault();
   }, { passive: false });
 
-  // The section being read is the last h2 or h3 that has reached the area below the title.
+  // The section being read is the last h2 or h3 near the top of the viewport.
   let spyQueued = false;
   function spy() {
     if (spyQueued) return;
     spyQueued = true;
     requestAnimationFrame(() => {
       spyQueued = false;
+      topBtn.hidden = scrollY <= 0;
       if (nav.hidden) return;
-      const top = header.offsetHeight + 32;
+      if (portrait.matches) nav.style.setProperty('--portrait-outline-top', `${Math.max(0, header.getBoundingClientRect().bottom)}px`);
       let cur;
       for (const h of main.querySelectorAll('h2[id], h3[id]')) {
-        if (h.getBoundingClientRect().top > top) break;
+        if (h.getBoundingClientRect().top > 32) break;
         cur = h;
       }
       nav.querySelector('.current')?.classList.remove('current');
-      const a = nav.querySelector(`a[href="#${CSS.escape(cur?.id ?? main.id)}"]`);
-      if (!a) return;
+      const a = cur && outlineLinks.querySelector(`a[href="#${CSS.escape(cur.id)}"]`);
+      const pinned = outlineLinks.querySelector('.l2.sticky');
+      if (!a) {
+        pinned?.classList.remove('sticky');
+        if (!cur) outlineLinks.scrollTop = 0;
+        return;
+      }
       a.classList.add('current');
 
       const view = outlineLinks.getBoundingClientRect();
       const group = a.closest('.l2');
       const groupBox = group?.getBoundingClientRect();
       const pin = groupBox && groupBox.height > view.height ? group : null;
-      const pinned = outlineLinks.querySelector('.l2.sticky');
       if (pinned !== pin) {
         pinned?.classList.remove('sticky');
         pin?.classList.add('sticky');
@@ -699,6 +709,12 @@
     });
   }
   addEventListener('scroll', spy, { passive: true });
+  topBtn.addEventListener('click', () => {
+    ++navigation;
+    if (location.hash) history.pushState(null, '', location.pathname + location.search);
+    scrollTo(0, 0);
+    titleEl.firstElementChild?.focus({ preventScroll: true });
+  });
 
   // ---- clicks -------------------------------------------------------------------------------------------------
 
