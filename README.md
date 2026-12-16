@@ -1,5 +1,7 @@
 # markdown-browser.nvim
 
+[![Tests](https://github.com/caenrique/markdown-browser.nvim/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/caenrique/markdown-browser.nvim/actions/workflows/tests.yml)
+
 Preview any Markdown buffer in a browser, live, with wikilinks resolved by a function you give it.
 
 - Updates from the **unsaved buffer** while you type and scrolls to your cursor.
@@ -19,7 +21,7 @@ Rex openers need Rex and `terminal-browser`.
 ```lua
 -- lazy.nvim
 {
-  dir = "~/Projects/github.com/caenrique/markdown-browser.nvim", -- or the repository URL once it has one
+  "caenrique/markdown-browser.nvim",
   cmd = "MarkdownBrowser",
   opts = {}, -- see Setup
 }
