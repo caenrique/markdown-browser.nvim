@@ -60,6 +60,12 @@ nav li.l1 { margin-bottom:6px; font-size:1.1em; font-weight:600; }
 nav li.l2 { font-weight:600; }
 nav li.l3 { font-size:.92em; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
+nav li.l3 > a { position:relative; }
+nav li.l3 > a::after {
+  content:""; position:absolute; inset-inline-start:calc(100% + 4px); inset-block-start:.45em;
+  inline-size:7px; block-size:7px; border-inline-end:1px solid var(--muted); border-block-end:1px solid var(--muted);
+  border-end-end-radius:2px;
+}
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { text-decoration:underline; text-underline-offset:2px; }
 #outline-close { display:none; }
