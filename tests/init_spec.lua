@@ -267,7 +267,7 @@ T.test("resolve: a save in the root clears the cache and tells the pages", funct
     T.request(srv, "POST", path(srv, "api/resolve"), { body = body })
     T.request(srv, "POST", path(srv, "api/resolve"), { body = body })
     eq(calls, 1)
-    vim.cmd("write")
+    vim.cmd("silent write")
     T.wait(function() return s.last("forget") ~= nil end, 2000, "no forget event after a save")
     T.request(srv, "POST", path(srv, "api/resolve"), { body = body })
     eq(calls, 2)
@@ -336,4 +336,18 @@ end)
 T.test("setup: a bad opener is refused at once", function()
   assert(not pcall(mb.setup, { open = "firefox" }))
   assert(not pcall(mb.setup, { open = { "firefox" } }))
+end)
+
+T.test("command: completion and bad arguments", function()
+  eq(vim.fn.getcompletion("MarkdownBrowser ", "cmdline"), { "follow", "stop", "url" })
+  eq(vim.fn.getcompletion("MarkdownBrowser s", "cmdline"), { "stop" })
+  eq(vim.fn.getcompletion("MarkdownBrowser follow ", "cmdline"), { "on", "off", "toggle" })
+  eq(vim.fn.getcompletion("MarkdownBrowser follow o", "cmdline"), { "on", "off" })
+  local real, msgs = vim.notify, {}
+  vim.notify = function(msg) msgs[#msgs + 1] = msg end
+  vim.cmd("MarkdownBrowser bogus")
+  vim.cmd("MarkdownBrowser follow sideways")
+  vim.notify = real
+  eq(#msgs, 2)
+  eq(mb._state(), nil, "a bad command must not start anything")
 end)

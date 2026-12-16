@@ -193,7 +193,7 @@ local function on_cursor(ev)
 end
 
 local function on_enter(ev)
-  if S and S.follow and is_followed(ev.buf) then
+  if S and S.follow and ev.buf == vim.api.nvim_get_current_buf() and is_followed(ev.buf) then
     publish_doc(ev.buf)
     publish_cursor()
   end
