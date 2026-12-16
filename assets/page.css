@@ -57,7 +57,7 @@ html.stopped main > :not(#status) { opacity:.45; }
 }
 nav ul { list-style:none; margin:0; padding:0; }
 nav li.l1 { font-size:1.1em; font-weight:600; }
-nav li.l2 { margin-top:8px; font-weight:600; }
+nav li.l2 { margin-top:6px; font-weight:600; }
 nav li.l3 { font-size:.92em; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
 nav :where(.l1, .l2) > a { color:var(--fg); }
