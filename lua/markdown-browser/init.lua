@@ -13,7 +13,7 @@ M.config = {
   filetypes = { "markdown" },
   debounce_ms = 50,
   theme = "auto", -- "auto" | "light" | "dark"
-  toc = { min_width = 1000 }, -- px; narrower pages fold the outline into a button
+  toc = { min_width = 1000 }, -- px; the sidebar also needs room outside the centered document
   host = "127.0.0.1",
   port = 0, -- 0 = OS-assigned
 }

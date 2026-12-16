@@ -553,12 +553,14 @@
 
   // ---- outline: a sidebar when the window is wide enough, a button and an overlay when not ---------------
 
-  const wide = matchMedia(`(min-width: ${config.tocMinWidth}px)`);
+  const layoutStyle = getComputedStyle(main.parentElement);
+  const sidebarMinWidth = parseFloat(layoutStyle.getPropertyValue('--document-width'))
+    + 2 * parseFloat(layoutStyle.getPropertyValue('--outline-max-width'));
+  const wide = matchMedia(`(min-width: ${Math.max(config.tocMinWidth, sidebarMinWidth)}px)`);
   let sidebarOpen = true;
   function setOutline(open) {
     if (!open && nav.contains(document.activeElement)) outlineBtn.focus({ preventScroll: true });
     nav.hidden = !open;
-    html.classList.toggle('outline-open', open);
     outlineBtn.setAttribute('aria-expanded', String(open));
   }
   function layout() {
