@@ -277,4 +277,4 @@ tests/                             headless tests
 
 ## Not included
 
-KaTeX math; editing from the page (ticking a checkbox does nothing); non-Markdown documents.
+KaTeX math, general editing from the page beyond task checkboxes, and non-Markdown documents.
