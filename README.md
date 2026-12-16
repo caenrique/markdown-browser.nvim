@@ -111,10 +111,11 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 
 ## The page
 
-- **Header**: document title and a menu with **Follow**, **Open in Neovim**, **Front matter**, and **Outline** on
-  narrow panes. Only files under the root or returned by a resolver can be opened in Neovim.
-- **Outline**: the h2 and h3 headings. A sidebar when the window is at least `toc.min_width` px wide; on narrower
-  panes, use the menu. Clicking a heading scrolls to it and closes the overlay.
+- **Header**: outline icon, document title, and a menu with **Follow**, **Open in Neovim**, **Front matter**, and
+  **Theme** (Light, Dark, or Auto). Theme changes apply to the current preview; a reload uses the configured default.
+  Only files under the root or returned by a resolver can be opened in Neovim.
+- **Outline**: the h2 and h3 headings. The icon toggles it at any width. It starts as a sidebar when the window is
+  at least `toc.min_width` px wide; on narrower panes it opens as an overlay and closes when you select a heading.
 - **Code blocks** have a **Copy** button: `navigator.clipboard`, falling back to Neovim's `+` register through the
   server when the browser refuses.
 - **Mermaid** diagrams are drawn at natural size in an isolated iframe to preserve label spacing, then scaled

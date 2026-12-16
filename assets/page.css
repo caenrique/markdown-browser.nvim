@@ -14,29 +14,33 @@ body { margin:0; color:var(--fg); background:var(--bg); font:16px/1.6 -apple-sys
 #status:not(:empty) { padding:4px 16px; }
 html.offline #status { color:#9a6700; }
 html.stopped main { opacity:.45; }
-#menu-btn, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
-#menu-btn { background:transparent; border-color:transparent; font-size:18px; padding:0 6px; }
-#menu-btn:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
+#bar > button, #metadata-dialog button, .overlay-tools button { font:inherit; font-size:13px; color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:2px 10px; cursor:pointer; }
+#bar > button { background:transparent; border-color:transparent; font-size:18px; padding:0 6px; }
+#outline-btn { display:grid; place-items:center; min-height:28px; }
+#outline-btn[aria-expanded="true"] { background:var(--surface); }
+#bar > button:hover, #metadata-dialog button:hover, .overlay-tools button:hover { border-color:var(--accent); }
 #preview-menu, #metadata-dialog { color:var(--fg); background:var(--bg); border:1px solid var(--border); border-radius:8px; }
 #preview-menu { inset:44px 12px auto auto; margin:0; padding:4px; }
 #preview-menu button { width:100%; text-align:left; font:inherit; font-size:13px; color:inherit; background:none; border:0; border-radius:4px; padding:5px 10px; cursor:pointer; }
 #preview-menu button:hover { background:var(--surface); }
+#theme-picker { margin:4px 0 0; padding:2px 6px 6px; border:0; }
+#theme-picker legend { padding:0 4px; color:var(--muted); font-size:12px; }
+#theme-picker label { display:inline-flex; align-items:center; gap:3px; margin-right:4px; font-size:13px; cursor:pointer; }
+#theme-picker input { margin:0; accent-color:var(--accent); }
 #metadata-dialog { width:min(600px, calc(100% - 32px)); }
 #metadata-dialog form { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
 #metadata-title { font-size:16px; margin:0; border:0; padding:0; }
 #metadata-text { white-space:pre-wrap; overflow-wrap:anywhere; }
 
 /* outline: a column when the window is wide enough (page.js sets .narrow), an overlay otherwise */
-.layout { display:grid; grid-template-columns:280px minmax(0, 1fr); }
+html:not(.narrow).outline-open .layout { display:grid; grid-template-columns:280px minmax(0, 1fr); }
 nav { position:sticky; top:44px; height:calc(100vh - 44px); overflow:auto; padding:24px 16px; border-right:1px solid var(--border); font-size:13px; }
 nav ul { list-style:none; margin:0; padding:0; }
 nav li.l3 { padding-left:14px; }
 nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; }
 nav a:hover, nav a.current { color:var(--accent); }
 nav a.current { font-weight:600; }
-html.narrow .layout { display:block; }
-html.narrow nav { display:none; }
-html.narrow.outline-open nav { display:block; position:fixed; top:44px; left:0; right:0; bottom:0; height:auto; z-index:9; background:var(--bg); padding:16px 24px; border:0; font-size:15px; }
+html.narrow #outline { position:fixed; top:44px; left:0; right:0; bottom:0; height:auto; z-index:9; background:var(--bg); padding:16px 24px; border:0; font-size:15px; }
 html.narrow main { padding:16px; }
 
 main { padding:32px 48px 96px; min-width:0; }

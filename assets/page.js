@@ -140,11 +140,11 @@
           return r;
         }));
       }
-      waits.push(inflight.get(key).then((r) => fig.isConnected && paint(fig, r)));
+      waits.push(inflight.get(key).then((r) => fig.isConnected && theme === mermaidTheme() && paint(fig, r)));
     }
     return Promise.all(waits);
   }
-  dark.addEventListener('change', drawFigures);
+  dark.addEventListener('change', () => { if (html.dataset.theme === 'auto') drawFigures(); });
 
   // ---- diagram overlay: wheel or pinch zooms around the pointer, drag pans -----------------------------
 
@@ -445,16 +445,23 @@
   // ---- outline: a sidebar when the window is wide enough, a button and an overlay when not ---------------
 
   const wide = matchMedia(`(min-width: ${config.tocMinWidth}px)`);
+  let sidebarOpen = true;
+  function setOutline(open) {
+    if (!open && nav.contains(document.activeElement)) outlineBtn.focus();
+    nav.hidden = !open;
+    html.classList.toggle('outline-open', open);
+    outlineBtn.setAttribute('aria-expanded', String(open));
+  }
   function layout() {
     html.classList.toggle('narrow', !wide.matches);
-    outlineBtn.hidden = wide.matches;
-    if (wide.matches) html.classList.remove('outline-open');
+    setOutline(wide.matches && sidebarOpen);
   }
   wide.addEventListener('change', layout);
   layout();
   outlineBtn.addEventListener('click', () => {
-    menu.hidePopover();
-    html.classList.toggle('outline-open');
+    const open = nav.hidden;
+    if (wide.matches) sidebarOpen = open;
+    setOutline(open);
   });
 
   // The section being read is the last h2 or h3 that has reached the top.
@@ -532,7 +539,7 @@
     if (!t.closest('.candidates')) closeCandidates();
     const a = t.closest('a');
     if (!a) {
-      if (!t.closest('#outline, #bar, dialog')) html.classList.remove('outline-open');
+      if (!wide.matches && !t.closest('#outline, #bar, dialog')) setOutline(false);
       return;
     }
     if (a.dataset.external) {
@@ -551,7 +558,7 @@
       e.preventDefault();
       const hash = a.getAttribute('href').slice(1);
       if (hash) scrollToId(hash);
-      if (nav.contains(a)) html.classList.remove('outline-open');
+      if (!wide.matches && nav.contains(a)) setOutline(false);
     }
   });
 
@@ -560,7 +567,7 @@
       if (overlay.keys(e)) e.preventDefault();
     } else if (e.key === 'Escape') {
       closeCandidates();
-      html.classList.remove('outline-open');
+      if (!wide.matches && !menu.matches(':popover-open') && !metadataDialog.open) setOutline(false);
     }
   });
 
@@ -585,6 +592,14 @@
     metadataDialog.showModal();
   });
   metadataDialog.addEventListener('close', () => $('menu-btn').focus());
+
+  const themePicker = $('theme-picker');
+  for (const choice of themePicker.elements) choice.checked = choice.value === html.dataset.theme;
+  themePicker.addEventListener('change', (e) => {
+    const wasDark = isDark();
+    html.dataset.theme = e.target.value;
+    if (isDark() !== wasDark) drawFigures();
+  });
 
   // ---- events from Neovim ---------------------------------------------------------------------------------------
 
