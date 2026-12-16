@@ -1,0 +1,261 @@
+# markdown-browser.nvim
+
+Preview any Markdown buffer in a browser, live, with wikilinks resolved by a function you give it.
+
+- Updates from the **unsaved buffer** while you type and scrolls to your cursor.
+- Opens where you want: a Rex split or tab, the system browser, a command, or a Lua function.
+- Front matter card, outline (sidebar when there is room, a button when there is not), copy button on code
+  blocks, mermaid diagrams with an expand overlay (zoom, pan), GitHub callouts, footnotes, tables, task lists,
+  light and dark themes.
+- Follows links: anchors, relative Markdown files (Back and Forward work), local files, external URLs.
+- `[[wikilinks]]` resolve through `resolve = function(links, ctx, done)`; the default looks for `<dest>.md`.
+- Nothing to install besides the plugin: the server runs inside Neovim (`vim.uv`), the page renders in the browser
+  with vendored markdown-it and mermaid. No CDN, no Node, no build step.
+
+Requires Neovim 0.10 or later and a browser. Developed on macOS; nothing in it is macOS-specific besides the
+default opener, which needs Rex and `terminal-browser` (use `open = "system"` elsewhere).
+
+## Install
+
+```lua
+-- lazy.nvim
+{
+  dir = "~/Projects/github.com/caenrique/markdown-browser.nvim", -- or the repository URL once it has one
+  cmd = "MarkdownBrowser",
+  opts = {}, -- see Setup
+}
+```
+
+Any plugin manager works: the plugin is `lua/`, `plugin/` and `assets/` (about 6 MB, mostly mermaid).
+
+## Quick start
+
+```vim
+:MarkdownBrowser            " start the server, show this buffer, open the page
+:MarkdownBrowser follow off " keep the page on this document while you switch buffers
+:MarkdownBrowser stop       " close the page, stop the server
+```
+
+## Setup
+
+`setup()` is optional; these are the defaults.
+
+```lua
+require("markdown-browser").setup({
+  open = "rex_split",  -- "rex_split" | "rex_tab" | "system" | { "cmd", "{url}" } | "cmd {url}" | function(url, ctx) return handle end
+  follow = true,       -- show the current Markdown buffer; false keeps the page on its document
+  resolve = nil,       -- function(links, ctx, done); nil = the default resolver
+  filetypes = { "markdown" },
+  debounce_ms = 50,    -- wait this long after the last edit before re-rendering
+  theme = "auto",      -- "auto" (follow the browser) | "light" | "dark"
+  toc = { min_width = 1000 }, -- px; narrower pages fold the outline into a button
+  host = "127.0.0.1",
+  port = 0,            -- 0 = OS-assigned
+})
+```
+
+## Commands
+
+| Command | Lua | Does |
+|---|---|---|
+| `:MarkdownBrowser` | `require("markdown-browser").open()` | Start the server if needed, show the current buffer, open the page unless one is open. |
+| `:MarkdownBrowser stop` | `.stop()` | Close the opener's handle, tell every page to close, stop the server. Also runs on `VimLeavePre`. |
+| `:MarkdownBrowser follow on\|off\|toggle` | `.follow(bool?)` | Set follow mode; no argument toggles. Before the server runs it sets the starting value. |
+| `:MarkdownBrowser url` | `.url()` | Print the page URL (it contains a random token). |
+
+### Follow mode
+
+- **On**: entering a Markdown buffer (`filetypes`) shows it. Turning follow on shows the current buffer.
+- **Off**: the page stays on its document. Edits to *that* document's buffer still update it live.
+- The page header has a **Follow** toggle that shows the state and flips it.
+- Clicking a link in the page shows the target; the **next** `BufEnter` (with follow on) or the next edit of the
+  shown buffer takes the page back to the editor's document. Back and Forward walk the links.
+
+## Openers
+
+`open` decides how the page is shown:
+
+| Value | Does |
+|---|---|
+| `"rex_split"` | `rex split -b $REX_BLOCK --split=right --focus=false --label markdown-browser --json -- terminal-browser open URL` |
+| `"rex_tab"` | `rex window new markdown-browser --focus=false --json -- terminal-browser open URL` |
+| `"system"` | `vim.ui.open(url)` |
+| `{ "cmd", "{url}" }` or `"cmd {url}"` | A command run with `vim.system`. A list gets `{url}` replaced in every item; a string runs through `'shell'` with the URL quoted. |
+| `function(url, ctx)` | Anything else. `ctx = { buf = BUFNR, path = PATH? }`. |
+
+Without `REX_BLOCK` (not inside Rex) the Rex presets warn and fall back to `system`.
+
+### Handles
+
+An opener function returns a **handle** or `nil`. Every field is optional:
+
+| Field | Used for |
+|---|---|
+| `alive(): boolean` | Is the page still showing? Asked when nothing else says so (see the reuse rule). |
+| `focus()` | Called when `:MarkdownBrowser` reuses the page. |
+| `close()` | Called on `:MarkdownBrowser stop`, on `VimLeavePre`, and before a dead handle is replaced. |
+
+Built in: `rex_split` and `rex_tab` return `alive` = `rex block ls --json` lists the pane, `focus` = `rex focus PANE`,
+`close` = `rex block close PANE`. A template keeps its `vim.system` object: `alive` = the process is still
+running, `close` = `SIGTERM` if it is, no `focus`. `system` has no handle.
+
+### The reuse rule
+
+On every `:MarkdownBrowser`, the page is **reused** (the document is published, `focus` is called when present) if
+any of these holds, checked in this order; otherwise `open` runs again and replaces the handle:
+
+1. a page is connected to the event stream, or
+2. the last open was less than 5 s ago (the page has not connected yet), or
+3. `handle.alive()` returns true.
+
+On stop, every connected page receives a `close` event; it shows "Preview stopped" and tries `window.close()`.
+
+## The page
+
+- **Header**: document title, follow toggle, **Edit** (opens the shown file in Neovim, in the current window, only
+  for files under the root or that a resolver returned), **Outline** button when narrow.
+- **Outline**: the h2 and h3 headings. A sidebar when the window is at least `toc.min_width` px wide; narrower, the
+  Outline button opens it over the text and clicking a heading scrolls and closes it. The section being read is
+  highlighted.
+- **Code blocks** have a **Copy** button: `navigator.clipboard`, falling back to Neovim's `+` register through the
+  server when the browser refuses.
+- **Mermaid** diagrams are drawn at natural size in an isolated iframe (so page CSS cannot change label metrics),
+  fit to the width only when that keeps 80% of their size, and cached by theme and source. **Expand** opens an
+  overlay: wheel or pinch zooms around the pointer, drag pans, `+` `-` `0` (fit) and the buttons work, `Esc`
+  closes. A diagram that does not parse shows mermaid's error in its place.
+- **Front matter** is a card, never text: tags are chips, dates are dates, `title` becomes the page title.
+- GitHub-flavoured Markdown: tables, task lists, strikethrough, autolinks, footnotes, GitHub-style heading ids,
+  and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.
+- **Links**: `#anchor` scrolls; relative Markdown links (also in raw HTML) open in the page; other local files open
+  in a new browser tab and images show inline; `http`, `https` and `mailto` go to `vim.ui.open`. `/path` is
+  relative to the root, as on GitHub. Links outside the root are marked.
+- **Themes**: `auto` follows `prefers-color-scheme`; mermaid follows the theme.
+- If the connection drops the header says "Reconnecting..." and the page gets the current document again on
+  reconnect.
+
+The **root** of a document is its git root (`.git` found upwards), else its directory; an unnamed buffer uses
+the working directory.
+
+## Wikilinks and the resolver
+
+`[[dest]]`, `[[dest|alias]]` and `[[dest#heading]]` are drawn **pending** until the resolver answers; rendering never
+waits. Resolved links open the target in the page (with the heading as anchor), `missing` ones are marked, and
+**ambiguous** ones open a small list of candidates.
+
+```lua
+---@param links { dest: string, anchor?: string }[]  -- "Note taking", "projects/x/t04", "../a"
+---@param ctx { from?: string, root: string }        -- absolute path of the document (nil if unnamed), its root
+---@param done fun(results: table[])                 -- same order as links; call once, from any context
+resolve = function(links, ctx, done)
+  done(vim.tbl_map(function(link)
+    -- one of:
+    return { path = "/abs/file.md", title = "Optional title" }  -- resolved
+    -- return { missing = true }
+    -- return { candidates = { { path = "/abs/a.md", title = "A" }, { path = "/abs/b.md" } } }
+    -- return { error = "why" }   -- fails this one link: it stays pending, the text is its tooltip
+  end, links))
+end
+```
+
+The plugin calls `resolve` once per batch of unresolved destinations and never twice at once for the same
+destination. Answers are cached per document directory and destination until a `BufWritePost` under that root
+(the page is told to ask again), except `missing` and error answers, which stand for 5 s. A resolver that errors or
+takes more than 2 s leaves its links pending with the error in a tooltip. Paths a resolver returns may be opened
+from the page even outside the root.
+
+**Default resolver** (`resolve = nil`): `<dir>/<dest>.md`, then `<root>/<dest>.md`, then (when `dest` already ends
+in `.md`) `<dir>/<dest>` and `<root>/<dest>`.
+
+### Example: the notes CLI
+
+`notes resolve --json -- REF...` takes several references per call (one reference prints the note object; two or
+more print an array in argument order, each element the note object or `{"ref", "error": {"code", "message",
+"details"?: {"candidates"}}}`).
+
+```lua
+local function to_result(item)
+  local err = item.error
+  if not err then return { path = item.path, title = item.title } end
+  if err.code == "not_found" then return { missing = true } end
+  if err.code == "ambiguous" then return { candidates = (err.details or {}).candidates or {} } end
+  return { error = err.message or err.code }
+end
+
+require("markdown-browser").setup({
+  resolve = function(links, ctx, done)
+    local refs = vim.tbl_map(function(l) return l.dest end, links)
+    vim.system(vim.list_extend({ "notes", "resolve", "--json", "--" }, refs), { text = true }, function(res)
+      local ok, decoded = pcall(vim.json.decode, res.stdout or "")
+      if not ok then -- a single failed reference exits non-zero with the error object on stderr
+        ok, decoded = pcall(vim.json.decode, (res.stderr or ""):match("[^\n]+$") or "")
+      end
+      if not ok or type(decoded) ~= "table" then
+        local err = "notes resolve failed: " .. vim.trim(res.stderr or "")
+        return done(vim.tbl_map(function() return { error = err } end, refs))
+      end
+      if #refs == 1 then decoded = { decoded } end
+      done(vim.tbl_map(to_result, decoded))
+    end)
+  end,
+})
+```
+
+## Security
+
+- The server listens on `127.0.0.1` (the `host` option) on an OS-assigned port; every path starts with a random
+  128-bit token. A wrong token or `Host` header is a plain 404.
+- `/files/REL` and `api/file` serve only files whose **real path** (after symlinks) is under the shown document's
+  root or was returned by a resolver; `api/file` serves Markdown only, from the loaded buffer when there is one.
+  HTML, JS and CSS are served as plain text, SVG with a sandboxing policy.
+- Notes may contain raw HTML. The page's Content Security Policy allows scripts only from the plugin's own assets
+  (no inline scripts or handlers), and the mermaid iframe is same-origin and loads nothing but mermaid.
+- `api/open` passes only `http(s)` and `mailto` URLs to `vim.ui.open`.
+
+## HTTP reference
+
+Every path starts with `/TOKEN/`.
+
+| Method and path | Does |
+|---|---|
+| `GET /` | the page |
+| `GET /assets/*` | vendored JS and CSS, from memory |
+| `GET /api/events` | event stream: `doc {path, text, root, title_hint}`, `cursor {line}`, `follow {on}`, `forget {}` (resolver answers are stale), `close {}` (the preview stopped); a new stream first gets the current `follow`, `doc` and `cursor` |
+| `GET /api/file?path=ABS` | text of a Markdown file under the root, from its buffer when loaded |
+| `POST /api/resolve` | `{from, links}` → results in the resolver contract's shape |
+| `POST /api/follow` | `{on}` |
+| `POST /api/copy` | `{text}` → Neovim's `+` register |
+| `POST /api/open` | `{url}` → `vim.ui.open` |
+| `POST /api/edit` | `{path}` → `:edit` in the current window |
+| `GET /files/REL` | a file under the root, after a real-path check |
+
+## Development
+
+Tests are headless Neovim, one command, no dependencies:
+
+```sh
+nvim --headless -u NONE -l tests/run.lua          # all of them
+nvim --headless -u NONE -l tests/run.lua resolve  # those whose name contains "resolve"
+```
+
+They cover request parsing (partial reads, bodies), token and Host rejection, real-path escapes, resolver
+batching, dedupe, cache expiry and timeout, opener expansion, the Rex presets and their fallback, handles, the
+reuse rule, and the plugin wired to a real server and event stream.
+
+Vendored assets live in `assets/vendor/` with name, version and sha256 in `assets/vendor/VERSIONS`. To change a
+version, edit the pins in `scripts/vendor.sh` and run it (needs `npm`); it downloads the tarballs, copies the
+minified files and rewrites `VERSIONS`.
+
+```
+lua/markdown-browser/init.lua      setup, state, commands' implementation, autocmds, follow mode
+lua/markdown-browser/server.lua    HTTP/1.1 + event stream on vim.uv, routes, assets from memory
+lua/markdown-browser/openers.lua   presets, template, function; handles; the reuse rule
+lua/markdown-browser/resolve.lua   default resolver, batching, cache, timeout
+plugin/markdown-browser.lua        :MarkdownBrowser
+assets/                            page.html page.js render.js page.css, vendor/
+scripts/vendor.sh                  refresh assets/vendor
+tests/                             headless tests
+```
+
+## Not included
+
+KaTeX math; editing from the page (ticking a checkbox does nothing); non-Markdown documents.
