@@ -151,6 +151,20 @@
   const nonempty = (v) => typeof v === 'string' && v.trim() !== '';
   const calendar = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">'
     + '<rect x="2" y="3.5" width="12" height="11" rx="1.5"/><path d="M5 2v3M11 2v3M2 7h12"/></svg>';
+  const metadataButton = '<button class="frontmatter-details" type="button" aria-haspopup="dialog" aria-controls="metadata-dialog" aria-label="View all front matter" title="View all front matter">'
+    + '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">'
+    + '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 7h12M6 3v10"/></svg></button>';
+
+  function metadataTable(meta, source) {
+    if (!source) return '';
+    if (!meta) return `<p>Front matter is not a valid YAML mapping.</p><pre>${esc(source)}</pre>`;
+    const rows = Object.entries(meta).map(([key, value]) => {
+      const text = typeof value === 'string' && value !== '' ? value : window.jsyaml.dump(value).trimEnd();
+      return `<tr><th scope="row">${esc(key)}</th><td>${esc(text)}</td></tr>`;
+    }).join('');
+    return rows ? '<table><thead><tr><th scope="col">Field</th><th scope="col">Value</th></tr></thead>'
+      + `<tbody>${rows}</tbody></table>` : '<p>No fields.</p>';
+  }
 
   // Front matter is replaced by as many blank lines, so token line numbers stay buffer lines.
   const FRONT = /^---\r?\n((?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/;
@@ -159,35 +173,36 @@
    * @returns {{title: string, html: string, nav: string, frontmatter: string}}
    */
   function render(text, { titleHint = 'untitled' } = {}) {
-    let meta = {};
+    let meta;
     const fm = FRONT.exec(text);
+    const source = fm?.[1].trim();
     if (fm) {
       try {
         const v = window.jsyaml.load(fm[1]);
-        if (v && typeof v === 'object' && !Array.isArray(v)) meta = v;
-      } catch { /* Invalid metadata is still readable from the menu. */ }
+        if (v && Object.getPrototypeOf(v) === Object.prototype) meta = v;
+      } catch { /* Leave unparseable front matter available in the dialog. */ }
       text = '\n'.repeat(fm[0].split('\n').length - 1) + text.slice(fm[0].length);
     }
     const env = { outline: [], wikilinks: [] };
     let html = md.render(text, env);
 
-    const title = String(meta.title || env.h1 || titleHint);
-    const rawTags = Array.isArray(meta.tags) ? meta.tags : [meta.tags];
+    const title = String(meta?.title || env.h1 || titleHint);
+    const rawTags = Array.isArray(meta?.tags) ? meta.tags : [meta?.tags];
     const tags = rawTags.filter(nonempty).map((tag) => `<li>${esc(tag)}</li>`).join('');
-    const created = meta.created_at instanceof Date ? meta.created_at.toISOString() : meta.created_at;
+    const created = meta?.created_at instanceof Date ? meta.created_at.toISOString() : meta?.created_at;
     const date = nonempty(created) && (DATE.test(created)
       ? `<time datetime="${esc(created)}">${esc(created.slice(0, 10))}</time>`
       : esc(created));
     const summary = (date ? `<span class="frontmatter-created" role="group" aria-label="Created" title="Created">${calendar}${date}</span>` : '')
       + (tags ? `<ul class="frontmatter-tags" role="list" aria-label="Tags">${tags}</ul>` : '');
-    const line = summary ? `<div class="frontmatter" data-line="1">${summary}</div>` : '';
+    const line = source ? `<div class="frontmatter" data-line="1">${summary}${metadataButton}</div>` : '';
     if (/<\/h1>/.test(html)) html = html.replace(/<\/h1>/, () => `</h1>\n${line}`);
     else html = `<h1 data-line="1">${esc(title)}</h1>\n${line}${html}`;
 
     const nav = '<ul>' + env.outline
       .map((h) => `<li class="l${h.level}"><a href="#${esc(h.slug)}">${esc(h.label)}</a></li>`)
       .join('') + '</ul>';
-    return { title, html, nav, frontmatter: fm ? fm[1].trim() : '' };
+    return { title, html, nav, frontmatter: metadataTable(meta, source) };
   }
 
   window.mdrender = { render, slugify };

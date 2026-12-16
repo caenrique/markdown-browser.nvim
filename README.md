@@ -111,9 +111,9 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
 
 ## The page
 
-- **Header**: outline and menu icon buttons flank the document title. The menu shows described actions and checkmarks
-  for **Follow Neovim** and the selected theme. **Open in Neovim** only opens files under the root or returned by a
-  resolver. Theme changes apply to the current preview; a reload uses the configured default.
+- **Header**: outline and theme buttons flank the document title. Click the theme icon to cycle Dark, Light, and Auto.
+  Theme changes apply to the current preview; a reload uses the configured default. To change buffer following, use
+  `:MarkdownBrowser follow`.
 - **Outline**: the h2 and h3 headings. The icon toggles it at any width. It starts as a sidebar when the window is
   at least `toc.min_width` px wide; on narrower panes it opens as an overlay and closes when you select a heading.
   The document is centered in the available space, with a maximum content width of 1000 px.
@@ -126,7 +126,7 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   down to fit the preview width. **Expand** opens the zoomable overlay: wheel or pinch zooms around the pointer,
   drag pans, `+` `-` `0` (fit) and the buttons work, and `Esc` closes. Invalid diagrams show Mermaid's error.
 - **Front matter**: `title` names the page; a calendar date (`created_at`) and tag pills share one muted line below the heading.
-  The menu's **Front matter** entry shows all fields in the original YAML.
+  The button at the right end of the line opens a table of all fields.
 - GitHub-flavoured Markdown: tables, task lists, strikethrough, autolinks, footnotes, GitHub-style heading ids,
   and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.
 - **Links**: Markdown headings show a link icon on hover or keyboard focus. Clicking it adds `#anchor` to the URL

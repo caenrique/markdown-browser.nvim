@@ -14,31 +14,17 @@
     </svg>
   </button>
   <span id="title"></span>
-  <button id="menu-btn" type="button" popovertarget="preview-menu" aria-label="Preview menu">
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-      <path d="M2.5 4h11m-11 4h11m-11 4h11" stroke-width="1.5" stroke-linecap="round"/>
+  <button id="theme-btn" type="button" aria-label="Cycle theme">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+      <path data-icon="dark" d="M13.5 9.5A5.75 5.75 0 0 1 6.5 2.5a5.75 5.75 0 1 0 7 7Z"/>
+      <g data-icon="light">
+        <circle cx="8" cy="8" r="3"/><path d="M8 1v1.5m0 11V15M1 8h1.5m11 0H15M3.05 3.05l1.06 1.06m7.78 7.78 1.06 1.06m0-9.9-1.06 1.06m-7.78 7.78-1.06 1.06"/>
+      </g>
+      <g data-icon="auto">
+        <circle cx="8" cy="8" r="5.5"/><path fill="currentColor" d="M8 2.5a5.5 5.5 0 0 1 0 11Z"/>
+      </g>
     </svg>
   </button>
-  <div id="preview-menu" popover>
-    <button id="follow-btn" class="menu-row" type="button" aria-pressed="true">
-      Follow Neovim
-      <small>Track the active Markdown buffer.</small>
-    </button>
-    <button id="edit-btn" class="menu-row" type="button" hidden>
-      Open in Neovim
-      <small>Edit the file shown in this preview.</small>
-    </button>
-    <button id="metadata-btn" class="menu-row" type="button" aria-haspopup="dialog" hidden>
-      Front matter
-      <small>View all document metadata.</small>
-    </button>
-    <fieldset id="theme-picker">
-      <legend>Theme</legend>
-      <label class="menu-row"><input type="radio" name="theme" value="light">Light</label>
-      <label class="menu-row"><input type="radio" name="theme" value="dark">Dark</label>
-      <label class="menu-row"><input type="radio" name="theme" value="auto">Auto<small>Match your system appearance.</small></label>
-    </fieldset>
-  </div>
 </header>
 <div id="status" role="status"></div>
 <dialog id="metadata-dialog" aria-labelledby="metadata-title">
@@ -46,7 +32,7 @@
     <h2 id="metadata-title">Front matter</h2>
     <button type="submit" autofocus>Close</button>
   </form>
-  <pre id="metadata-text"></pre>
+  <div id="metadata-content" tabindex="0" role="region" aria-label="Front matter fields"></div>
 </dialog>
 <div class="layout"><nav id="outline" aria-label="Outline" hidden></nav><main><p class="muted">Waiting for Neovim...</p></main></div>
 <script src="assets/markdown-it.umd.min.js"></script>

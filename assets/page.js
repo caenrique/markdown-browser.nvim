@@ -7,19 +7,15 @@
   const titleEl = $('title');
   const statusEl = $('status');
   const outlineBtn = $('outline-btn');
-  const editBtn = $('edit-btn');
-  const followBtn = $('follow-btn');
-  const menu = $('preview-menu');
-  const metadataBtn = $('metadata-btn');
+  const themeBtn = $('theme-btn');
   const metadataDialog = $('metadata-dialog');
-  const metadataText = $('metadata-text');
+  const metadataContent = $('metadata-content');
   const config = JSON.parse(html.dataset.config);
   const dark = matchMedia('(prefers-color-scheme: dark)');
 
   let editor = null; // the document Neovim last sent
   let shown = null; // the document on screen: the editor's, or one reached through a link
   let cursorLine = null;
-  let following = true;
   let stopped = false;
 
   // Primer Octicons 16px glyphs (assets/vendor/OCTICONS-LICENSE).
@@ -384,9 +380,12 @@
     nav.innerHTML = r.nav;
     shown = { ...doc, title: r.title };
     document.title = titleEl.textContent = r.title;
-    editBtn.hidden = !doc.path;
-    metadataBtn.hidden = !r.frontmatter;
-    metadataText.textContent = r.frontmatter;
+    metadataContent.innerHTML = r.frontmatter;
+    if (r.frontmatter) {
+      main.querySelector('.frontmatter-details')?.addEventListener('click', () => metadataDialog.showModal());
+    } else if (metadataDialog.open) {
+      metadataDialog.close();
+    }
     if (hash) scrollToId(hash);
     else scrollTo(0, keepScroll ? y : 0);
     const timing = { path: doc.path, recvAt, domMs: performance.now() - t0 };
@@ -603,36 +602,23 @@
       if (overlay.keys(e)) e.preventDefault();
     } else if (e.key === 'Escape') {
       closeCandidates();
-      if (!wide.matches && !menu.matches(':popover-open') && !metadataDialog.open) setOutline(false);
+      if (!wide.matches && !metadataDialog.open) setOutline(false);
     }
   });
 
   // ---- header -----------------------------------------------------------------------------------------------
 
-  function setFollow(on) {
-    following = on;
-    followBtn.setAttribute('aria-pressed', String(on));
-  }
-  setFollow(true);
-  followBtn.addEventListener('click', () => {
-    menu.hidePopover();
-    post('api/follow', { on: !following });
-  });
-  editBtn.addEventListener('click', () => {
-    menu.hidePopover();
-    if (shown?.path) post('api/edit', { path: shown.path });
-  });
-  metadataBtn.addEventListener('click', () => {
-    menu.hidePopover();
-    metadataDialog.showModal();
-  });
-  metadataDialog.addEventListener('close', () => $('menu-btn').focus());
+  metadataDialog.addEventListener('close', () => main.querySelector('.frontmatter-details')?.focus());
 
-  const themePicker = $('theme-picker');
-  for (const choice of themePicker.elements) choice.checked = choice.value === html.dataset.theme;
-  themePicker.addEventListener('change', (e) => {
+  const nextTheme = { dark: 'light', light: 'auto', auto: 'dark' };
+  function setTheme(theme) {
+    html.dataset.theme = theme;
+    themeBtn.title = themeBtn.ariaLabel = `Theme: ${theme}. Switch to ${nextTheme[theme]}`;
+  }
+  setTheme(Object.hasOwn(nextTheme, html.dataset.theme) ? html.dataset.theme : 'auto');
+  themeBtn.addEventListener('click', () => {
     const wasDark = isDark();
-    html.dataset.theme = e.target.value;
+    setTheme(nextTheme[html.dataset.theme]);
     if (isDark() !== wasDark) drawFigures();
   });
 
@@ -667,7 +653,6 @@
     cursorLine = JSON.parse(e.data).line;
     if (!initialAnchor) follow(cursorLine);
   });
-  events.addEventListener('follow', (e) => setFollow(JSON.parse(e.data).on));
   // The resolver's answers are stale (a file was saved): ask again, showing the old answers meanwhile.
   events.addEventListener('forget', () => {
     for (const e of resolved.values()) e.stale = true;
