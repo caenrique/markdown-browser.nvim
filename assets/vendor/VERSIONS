@@ -1,0 +1,4 @@
+markdown-it 15.1.0 477bf88cf6f75fe1d90c7e9f64e6494b4bb5f61c8502a13ac85257ec803f2d1c markdown-it.umd.min.js
+markdown-it-footnote 4.0.0 d6fee58a3b56c5742fa18f3e01f1d317cc99975683ebd39c9195cb2aff0c2e42 markdown-it-footnote.min.js
+js-yaml 5.6.0 122a1ed32ad577b00bbf57c2f04085e75ca97d5d9b701411dd6ff5d175c60f2e js-yaml.umd.min.js
+mermaid 12.4.1 9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820 mermaid.min.js
