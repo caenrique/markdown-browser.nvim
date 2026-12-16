@@ -431,15 +431,18 @@ T.test("task: linked CRLF file needs its latest revision and is never written", 
 end)
 
 T.test("page: the config reaches the page, escaped", function()
-  plugin({ max_width = 760, toc = { min_width = 777 } }, function(env)
+  local ok, err = pcall(mb.setup, { toc = { max_width = 0 } })
+  assert(not ok and err:find("toc.max_width", 1, true))
+  plugin({ max_width = 760, toc = { min_width = 777, max_width = 220 } }, function(env)
     vim.cmd.edit(env.dir .. "/a.md")
     vim.cmd("MarkdownBrowser")
     local srv = mb._state().server
     local page = T.request(srv, "GET", path(srv, "")).body
     assert(page:find("&quot;maxWidth&quot;:760", 1, true), page:sub(1, 300))
     assert(page:find("&quot;tocMinWidth&quot;:777", 1, true), page:sub(1, 300))
+    assert(page:find("&quot;tocMaxWidth&quot;:220", 1, true), page:sub(1, 300))
     assert(not page:find("__CONFIG__", 1, true))
-    mb.setup({ max_width = 900, toc = { min_width = 1000 } })
+    mb.setup({ max_width = 900, toc = { min_width = 1000, max_width = 160 } })
   end)
 end)
 

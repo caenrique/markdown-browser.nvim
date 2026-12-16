@@ -49,7 +49,7 @@ require("markdown-browser").setup({
   debounce_ms = 50,    -- wait this long after the last edit before re-rendering
   theme = "auto",      -- "auto" (follow the browser) | "light" | "dark"
   max_width = 900,     -- maximum Markdown content width in CSS px, excluding padding
-  toc = { min_width = 1000 }, -- px; narrower pages fold the outline into a button
+  toc = { min_width = 1000, max_width = 160 }, -- CSS px: auto-open threshold and outline width cap
   host = "127.0.0.1",
   port = 0,            -- 0 = OS-assigned
 })
@@ -122,14 +122,15 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   **Open in Neovim** edits the file currently in the preview
   and focuses the originating pane in Rex. Buttons show tooltips on hover or keyboard focus. The theme button cycles
   Dark, Light, and Auto; `theme` sets the default before a choice is saved. To change buffer following, use `:MarkdownBrowser follow`.
-- **Outline**: right-aligned entries for the document title (back to the top), followed by h2 and h3 headings.
+- **Outline**: the title is larger, h2 entries are semibold, and h3 entries are smaller. All share the same right edge.
   The outline sits below the title row and scrolls independently if its entries don't fit.
   The current section is underlined without changing how its label wraps.
   In landscape panes it is a right sidebar. The document shifts or narrows only if the open sidebar needs the space.
   The sidebar opens by default if the pane is at least `toc.min_width` px wide and has room beside the centered document.
   In portrait panes the outline button opens a popup without resizing the document.
   Visibility is remembered separately for landscape and portrait when you reopen the preview.
-  The outline fits its labels up to 160 px at the right edge. Set `max_width` to change the 900 px content cap.
+  Set `toc.max_width` to change the outline's 160 px cap. It can still shrink to fit the pane.
+  `max_width` controls the separate 900 px cap for the Markdown body.
 - **README style** follows [GitHub Markdown](https://github.com/sindresorhus/github-markdown-css):
   typography, heading and list spacing, tables, code surfaces, and alert icons and colors.
 - **Code blocks** show the fence language and highlight supported languages offline. Untagged or unsupported

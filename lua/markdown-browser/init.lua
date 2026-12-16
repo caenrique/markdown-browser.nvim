@@ -15,7 +15,7 @@ M.config = {
   debounce_ms = 50,
   theme = "auto", -- "auto" | "light" | "dark"
   max_width = 900, -- Markdown content width in CSS pixels, excluding padding
-  toc = { min_width = 1000 }, -- px; the sidebar also needs room outside the centered document
+  toc = { min_width = 1000, max_width = 160 }, -- CSS pixels
   host = "127.0.0.1",
   port = 0, -- 0 = OS-assigned
 }
@@ -31,8 +31,10 @@ local function warn(msg, level) vim.notify("markdown-browser: " .. msg, level or
 function M.setup(opts)
   local config = vim.tbl_deep_extend("force", M.config, opts or {})
   openers.build(config.open) -- fail now, not on the first :MarkdownBrowser
-  assert(type(config.max_width) == "number" and config.max_width > 0 and config.max_width < math.huge,
-    "markdown-browser: `max_width` must be a positive, finite number of pixels")
+  for key, width in pairs({ max_width = config.max_width, ["toc.max_width"] = config.toc.max_width }) do
+    assert(type(width) == "number" and width > 0 and width < math.huge,
+      "markdown-browser: `" .. key .. "` must be a positive, finite number of pixels")
+  end
   M.config = config
 end
 
@@ -169,6 +171,7 @@ local function render_page(template, theme, outline)
   local config = vim.json.encode({
     maxWidth = M.config.max_width,
     tocMinWidth = M.config.toc.min_width,
+    tocMaxWidth = M.config.toc.max_width,
     outline = outline or preferred_outline(),
   })
   return (template:gsub("__THEME__", theme):gsub("__CONFIG__", function() return html_escape(config) end))
