@@ -67,10 +67,10 @@ nav a { color:var(--muted); text-decoration:none; display:block; padding:2px 0; 
 nav li.l3::after {
   content:""; position:absolute; pointer-events:none; inset-inline-end:0;
   box-sizing:border-box; inline-size:var(--branch-width); border-inline-end:1px solid var(--branch-color);
-  inset-block:0 calc(100% - var(--branch-y)); border-block-end:1px solid var(--branch-color); border-end-end-radius:2px;
+  inset-block:0 calc(100% - var(--branch-y)); border-block-end:1px solid var(--branch-color);
 }
 nav li.l3:has(+ .l3)::after {
-  inset-block-end:0; border-block-end:0; border-end-end-radius:0;
+  inset-block-end:0; border-block-end:0;
   background:linear-gradient(var(--branch-color), var(--branch-color)) 0 var(--branch-y) / 100% 1px no-repeat;
 }
 nav a:hover, nav a.current { color:var(--accent); }
