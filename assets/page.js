@@ -17,6 +17,7 @@
   const metadataDialog = $('metadata-dialog');
   const metadataContent = $('metadata-content');
   const config = JSON.parse(html.dataset.config);
+  const previewPath = new URL('.', location.href).pathname;
   html.style.setProperty('--content-width', `${config.maxWidth}px`);
   html.style.setProperty('--outline-max-width', `${config.tocMaxWidth}px`);
   const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -477,6 +478,12 @@
 
   // ---- showing a document -------------------------------------------------------------------------------
 
+  function updateSlug(doc) {
+    const slug = doc.title_hint.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase().replace(/^-|-$/g, '') || 'untitled';
+    const path = previewPath + slug;
+    if (location.pathname !== path) history.replaceState(history.state, '', path + location.search + location.hash);
+  }
+
   function show(doc, { keepScroll = false, hash = '', recvAt = Date.now() } = {}) {
     const t0 = performance.now();
     const y = scrollY;
@@ -501,6 +508,7 @@
     layout();
     shown = { ...doc, title: r.title };
     document.title = r.title;
+    updateSlug(doc);
     editBtn.hidden = !doc.path;
     if (editBtn.hidden && tipAnchor === editBtn) hideTooltip();
     metadataContent.innerHTML = r.frontmatter;
@@ -585,6 +593,7 @@
     const path = url.searchParams.get('note');
     const hash = url.hash.slice(1);
     if (shown && (shown.fromLink ? shown.path : null) === path) {
+      updateSlug(shown);
       if (hash) scrollToId(hash);
       else scrollTo(0, 0);
     } else if (path) {

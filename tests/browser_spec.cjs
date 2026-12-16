@@ -14,7 +14,7 @@ const quote = JSON.stringify;
 
 test('linked navigation honors the latest intent and task edits stay in Neovim', { timeout: 15_000 }, async (t) => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'mb-')));
-  const editor = join(dir, 'editor.md'), other = join(dir, 'other.md');
+  const editor = join(dir, 'Editor Draft.md'), other = join(dir, 'Other Note.md');
   const fast = join(dir, 'fast.md'), slow = join(dir, 'slow.md');
   const links = '\n\n[Slow](slow.md) · [Fast](fast.md) · [[next#Choice|Wiki target]]\n';
   const fastText = '# Fast\n\n- [ ] Task\n\n[Slow](slow.md)\n\n## Choice\n';
@@ -40,7 +40,8 @@ test('linked navigation honors the latest intent and task edits stay in Neovim',
   });
   const lines = createInterface({ input: nvim.stdout });
   const [url] = await once(lines, 'line', { signal: AbortSignal.timeout(5000) });
-  assert.match(url, /^http:\/\/127\.0\.0\.1:/);
+  assert.match(url, /^http:\/\/markdown-preview\.localhost:\d+\/[a-f0-9]{32}\/editor-draft$/);
+  const previewPath = new URL('.', url).pathname;
   browser = await chromium.launch();
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
@@ -77,6 +78,7 @@ test('linked navigation honors the latest intent and task edits stay in Neovim',
   await page.locator(`a.wikilink[data-path$="/fast.md"]`).click();
   await heading('Fast').waitFor();
   await finishFirst();
+  assert.equal(new URL(page.url()).pathname, previewPath + 'fast');
   assert.equal(new URL(page.url()).searchParams.get('note'), fast);
   assert.equal(new URL(page.url()).hash, '#choice');
   assert.ok(await heading('Fast').isVisible());
@@ -119,13 +121,19 @@ test('linked navigation honors the latest intent and task edits stay in Neovim',
   await heading('Other').waitFor();
   await finishSwitch();
   assert.ok(await heading('Other').isVisible());
+  assert.equal(new URL(page.url()).pathname, previewPath + 'other-note');
   assert.equal(new URL(page.url()).search, '');
   // Same wikilink text and directory, different source file and target.
   await page.locator(`a.wikilink[data-path$="/slow.md"]`).click();
   await heading('Slow').waitFor();
   assert.equal(new URL(page.url()).hash, '#choice');
+  await page.reload();
+  await heading('Slow').waitFor();
+  assert.equal(new URL(page.url()).pathname, previewPath + 'slow');
+  assert.equal(new URL(page.url()).hash, '#choice');
   await lua(`require('markdown-browser').open()`);
   await heading('Other').waitFor();
+  assert.equal(new URL(page.url()).pathname, previewPath + 'other-note');
 });
 
 test('outline keeps the current group heading visible and scrolls independently', { timeout: 15_000 }, async (t) => {

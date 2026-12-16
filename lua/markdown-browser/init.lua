@@ -50,6 +50,15 @@ local function path_of(buf)
   return name:match("^%w[%w+.-]*://") and "" or name
 end
 
+local function title_hint(path)
+  return path ~= "" and vim.fn.fnamemodify(path, ":t:r") or "untitled"
+end
+
+local function preview_url(path)
+  local slug = title_hint(path):gsub("[^a-zA-Z0-9]+", "-"):lower():gsub("^%-", ""):gsub("%-$", "")
+  return S.server.url .. (slug ~= "" and slug or "untitled")
+end
+
 local function buffer_text(buf)
   return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
 end
@@ -66,7 +75,7 @@ local function doc_of(buf)
     path = path,
     text = buffer_text(buf),
     root = root_of(path),
-    title_hint = path ~= "" and vim.fn.fnamemodify(path, ":t:r") or "untitled",
+    title_hint = title_hint(path),
   }
 end
 
@@ -419,7 +428,7 @@ local function ensure_page(buf)
   if S.handle and S.handle.close then pcall(S.handle.close) end
   S.handle, S.opened_at = nil, nil
   local path = path_of(buf)
-  local ok, handle = pcall(S.opener, S.server.url, { buf = buf, path = path ~= "" and path or nil })
+  local ok, handle = pcall(S.opener, preview_url(path), { buf = buf, path = path ~= "" and path or nil })
   if not ok then return warn("the opener failed: " .. tostring(handle), vim.log.levels.ERROR) end
   S.opened_at = now_ms()
   S.handle = type(handle) == "table" and handle or nil
@@ -471,7 +480,7 @@ end
 
 ---Print the page URL and return it; nil while the server is not running.
 function M.url()
-  local url = S and S.server.url
+  local url = S and preview_url(S.path)
   print(url or "markdown-browser: not running")
   return url
 end

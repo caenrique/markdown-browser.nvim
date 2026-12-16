@@ -42,7 +42,8 @@ end)
 
 T.test("http: headers, assets from memory and the content security policy", function()
   local srv = T.start_server(nil, { ["a.js"] = { type = "text/javascript", body = ("x"):rep(1000) } })
-  local page = T.request(srv, "GET", "/tok/")
+  local page = T.request(srv, "GET", "/tok/reading-notes")
+  eq(page.status, 200)
   local csp = page.head:match("Content%-Security%-Policy: ([^\r]*)")
   assert(csp:find("default-src 'self'", 1, true) and not csp:find("script-src", 1, true), csp)
   assert(not csp:find("unsafe%-inline[^;]*script") and not csp:find("unsafe-eval", 1, true), csp)
@@ -58,10 +59,10 @@ end)
 T.test("http: a wrong token or Host is a 404 and nothing runs", function()
   local srv, ctx = T.start_server()
   eq(T.request(srv, "GET", "/tok/").status, 200)
-  for _, path in ipairs({ "/", "/tok", "/wrong/", "/tok2/", "/TOK/", "/tok/../", "/tok%2f" }) do
+  for _, path in ipairs({ "/", "/tok", "/wrong/reading-notes", "/tok2/", "/TOK/", "/tok/../", "/tok%2f", "/tok/reading-notes/" }) do
     eq(T.request(srv, "GET", path).status, 404, path)
   end
-  for _, host in ipairs({ "localhost:" .. srv.port, "127.0.0.1:1", "127.0.0.1", "evil.example:80" }) do
+  for _, host in ipairs({ "localhost:" .. srv.port, "127.0.0.1:" .. srv.port, "markdown-preview.localhost:1", "evil.example:80" }) do
     eq(T.request(srv, "GET", "/tok/", { host = host }).status, 404, host)
     eq(T.request(srv, "POST", "/tok/api/copy", { host = host, body = '{"text":"x"}' }).status, 404, host)
   end

@@ -135,7 +135,7 @@ function M.start(opts)
     return nil, lerr
   end
   self.port = tcp:getsockname().port
-  self.host_header = ("%s:%d"):format(opts.host, self.port)
+  self.host_header = ("markdown-preview.localhost:%d"):format(self.port)
   self.url = ("http://%s/%s/"):format(self.host_header, opts.token)
   return self
 end
@@ -343,7 +343,8 @@ function Server:dispatch(client, req)
   end
   if req.method ~= "GET" then return self:reply(client, 405, "method not allowed") end
 
-  if rest == "" then
+  -- The slug is display-only; relative assets and API routes stay under /TOKEN/.
+  if rest == "" or rest:match("^[a-z0-9][a-z0-9%-]*$") then
     return self:reply(client, 200, self.app.page(), TYPES.html, { ["Content-Security-Policy"] = PAGE_CSP })
   elseif rest:sub(1, 7) == "assets/" then
     local asset = self.assets[M.decode(rest:sub(8))]

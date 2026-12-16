@@ -63,7 +63,10 @@ require("markdown-browser").setup({
 | `:MarkdownBrowser open system\|rex_split\|rex_tab` | `.open("rex_tab")` | Choose an opener for this call without changing setup. |
 | `:MarkdownBrowser stop` | `.stop()` | Close the opener's handle, tell every page to close, stop the server. Also runs on `VimLeavePre`. |
 | `:MarkdownBrowser follow on\|off\|toggle` | `.follow(bool?)` | Set follow mode; no argument toggles. Before the server runs it sets the starting value. |
-| `:MarkdownBrowser url` | `.url()` | Print the page URL (it contains a random token). |
+| `:MarkdownBrowser url` | `.url()` | Print the editor document's preview URL (it contains a random token). |
+
+The preview opens at `http://markdown-preview.localhost:PORT/TOKEN/note-taking`. The last segment is a
+slug made from the displayed file's name and updates when you follow a link or change buffers.
 
 ### Follow mode
 
@@ -246,7 +249,7 @@ Every path starts with `/TOKEN/`.
 
 | Method and path | Does |
 |---|---|
-| `GET /` | the page |
+| `GET /` or `GET /SLUG` | the page (the slug is display-only) |
 | `GET /assets/*` | vendored JS and CSS, from memory |
 | `GET /api/events` | event stream: `doc {id, revision, path, text, root, title_hint}`, `cursor {line}`, `follow {on}`, `activate {}` (show the editor document), `forget {}` (resolver answers are stale), `close {}` (the preview stopped); a new stream first gets the current `follow`, `doc` and `cursor` |
 | `GET /api/file?path=ABS` | Markdown text, from its buffer when loaded, with an `X-Markdown-Revision` snapshot header |
