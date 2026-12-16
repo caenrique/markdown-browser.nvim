@@ -323,17 +323,25 @@
   const workflowBadge = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+\/actions\/workflows\/[\w.-]+\.ya?ml\/badge\.svg(?:[?#]|$)/;
   const xmlText = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-  function watchWorkflowBadge(img, root) {
+  function prepareWorkflowBadge(img, root) {
     const src = img.getAttribute('src');
     if (!workflowBadge.test(src)) return;
+    let url;
+    try { url = new URL(src); } catch { return; }
+    const badgeUrl = url.origin + url.pathname;
+    if (!img.closest('a')) {
+      const link = img.ownerDocument.createElement('a');
+      link.href = badgeUrl.slice(0, -'/badge.svg'.length);
+      link.dataset.external = '1';
+      img.replaceWith(link);
+      link.append(img);
+    }
     img.addEventListener('error', async () => {
       const key = `${root}\0${src}`;
       if (!badgeRequests.has(key)) {
-        let url;
-        try { url = new URL(src); } catch { return; }
         const branch = url.searchParams.get('branch') || undefined;
         const event = url.searchParams.get('event') || undefined;
-        badgeRequests.set(key, post('api/badge', { url: url.origin + url.pathname, branch, event })
+        badgeRequests.set(key, post('api/badge', { url: badgeUrl, branch, event })
           .then(async (r) => r.ok ? (await r.json()).status : null).catch(() => null));
       }
       const status = await badgeRequests.get(key);
@@ -380,7 +388,7 @@
     for (const el of frag.querySelectorAll('img[src], video[src], audio[src], source[src]')) {
       const t = localTarget(el.getAttribute('src'), doc);
       if (t && under(doc.root, t.abs)) el.setAttribute('src', filesUrl(doc, t));
-      else if (el.tagName === 'IMG') watchWorkflowBadge(el, doc.root);
+      else if (el.tagName === 'IMG') prepareWorkflowBadge(el, doc.root);
     }
     for (const code of frag.querySelectorAll('pre > code')) {
       const pre = code.parentNode;
@@ -469,6 +477,7 @@
   function show(doc, { keepScroll = false, hash = '', recvAt = Date.now() } = {}) {
     const t0 = performance.now();
     const y = scrollY;
+    const taskLine = keepScroll && shown?.path === doc.path && document.activeElement?.dataset.taskLine;
     const r = mdrender.render(doc.text, { titleHint: doc.title_hint });
     const tpl = document.createElement('template'); // inert: images do not load before they are rewritten
     tpl.innerHTML = r.html;
@@ -482,6 +491,7 @@
     if (!r.headingId) heading.textContent = r.title;
     titleEl.replaceChildren(heading);
     content.replaceChildren(tpl.content);
+    if (taskLine) content.querySelector(`input[data-task-line="${CSS.escape(taskLine)}"]`)?.focus({ preventScroll: true });
     nav.querySelector('.outline-links').innerHTML = r.nav;
     shown = { ...doc, title: r.title };
     document.title = r.title;
@@ -708,6 +718,33 @@
       if (tipAnchor === btn) showTooltip(btn);
     }, 1500);
   }
+
+  let taskBusy = false;
+  content.addEventListener('change', async (e) => {
+    const input = e.target;
+    if (!input.matches('input[type="checkbox"][data-task-line]')) return;
+    const doc = shown;
+    const checked = input.checked;
+    const line = Number(input.dataset.taskLine);
+    if (taskBusy || !doc || !Number.isSafeInteger(line) || line < 1) {
+      input.checked = !checked;
+      return;
+    }
+    taskBusy = true;
+    try {
+      const source = doc.text.split(/\r\n?|\n/, line)[line - 1];
+      const r = await post('api/task', { path: doc.path, line, source, checked });
+      if (!r.ok) throw new Error(await r.text());
+      const { text } = await r.json();
+      if (shown === doc && typeof text === 'string') show({ ...doc, text }, { keepScroll: true });
+      if (statusEl.textContent.startsWith('Checkbox: ')) statusEl.textContent = '';
+    } catch (err) {
+      input.checked = !checked;
+      statusEl.textContent = `Checkbox: ${err.message}`;
+    } finally {
+      taskBusy = false;
+    }
+  });
 
   document.addEventListener('click', (e) => {
     const t = e.target;

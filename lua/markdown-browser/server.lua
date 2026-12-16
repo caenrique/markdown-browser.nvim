@@ -10,7 +10,7 @@ local MAX_HEAD, MAX_BODY, MAX_FILE = 64 * 1024, 16 * 1024 * 1024, 256 * 1024 * 1
 
 local STATUS = {
   [200] = "OK", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
-  [405] = "Method Not Allowed", [413] = "Payload Too Large", [431] = "Request Header Fields Too Large",
+  [405] = "Method Not Allowed", [409] = "Conflict", [413] = "Payload Too Large", [431] = "Request Header Fields Too Large",
   [500] = "Internal Server Error", [501] = "Not Implemented",
 }
 
@@ -100,6 +100,7 @@ Server.__index = Server
 ---@field theme fun(mode: string, cb: fun(ok: boolean)): boolean
 ---@field outline fun(layout: string, open: boolean, cb: fun(ok: boolean)): boolean
 ---@field badge fun(request: { url: string, branch: string?, event: string? }, cb: fun(status: string?))
+---@field task fun(request: { path: string, line: integer, source: string, checked: boolean }, cb: fun(status: integer, text: string?))
 ---@field copy fun(text: string)
 ---@field open fun(url: string)
 ---@field edit fun(real: string, cb: fun(ok: boolean))
@@ -273,6 +274,17 @@ function API.badge(self, client, body)
   self.app.badge(body, function(status)
     if status then self:json(client, 200, { status = status })
     else self:reply(client, 404, "workflow status unavailable") end
+  end)
+  return true
+end
+
+function API.task(self, client, body)
+  if type(body.path) ~= "string" or body.path:find("\0", 1, true)
+    or type(body.line) ~= "number" or body.line < 1 or body.line > 2147483647 or body.line % 1 ~= 0
+    or type(body.source) ~= "string" or type(body.checked) ~= "boolean" then return false end
+  self.app.task(body, function(status, text)
+    if status == 200 then self:json(client, status, { ok = true, text = text })
+    else self:reply(client, status, text) end
   end)
   return true
 end

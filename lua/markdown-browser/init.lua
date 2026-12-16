@@ -45,12 +45,15 @@ local function path_of(buf)
   return name:match("^%w[%w+.-]*://") and "" or name
 end
 
+local function buffer_text(buf)
+  return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
+end
+
 local function doc_of(buf)
   local path = path_of(buf)
-  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   return {
     path = path,
-    text = table.concat(lines, "\n") .. "\n",
+    text = buffer_text(buf),
     root = root_of(path),
     title_hint = path ~= "" and vim.fn.fnamemodify(path, ":t:r") or "untitled",
   }
@@ -85,6 +88,32 @@ end
 local function allow(s, path)
   local real = type(path) == "string" and uv.fs_realpath(path)
   if real then s.allow[real] = true end
+end
+
+local function loaded_buffer(real)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local name = vim.api.nvim_buf_is_loaded(buf) and path_of(buf) or ""
+    if name ~= "" and uv.fs_realpath(name) == real then return buf end
+  end
+end
+
+local function task_buffer(s, path)
+  if path == s.path then return s.buf end
+  local lower = path:lower()
+  if path:sub(1, 1) ~= "/" or not (lower:match("%.md$") or lower:match("%.markdown$")) then return nil end
+  local real = uv.fs_realpath(path)
+  if not real or not allowed(s, real) then return nil end
+  local stat = uv.fs_stat(real)
+  if not stat or stat.type ~= "file" then return nil end
+  local buf = loaded_buffer(real) or vim.fn.bufadd(real)
+  if pcall(vim.fn.bufload, buf) and vim.api.nvim_buf_is_loaded(buf) then return buf end
+end
+
+local function task_column(line)
+  local prefix = line:match("^([ \t>]*[-+*][ \t]+%[)[ xX]%][ \t]+")
+    or line:match("^([ \t>]*%d+[.)][ \t]+%[)[ xX]%][ \t]+")
+    or line:match("^([ \t>]+%[)[ xX]%][ \t]+")
+  return prefix and #prefix
 end
 
 local theme_modes = { light = true, dark = true, auto = true }
@@ -130,13 +159,8 @@ local function new_app(template)
     allowed = function(real) return allowed(S, real) end,
     buffer_text = function(real, cb)
       vim.schedule(function()
-        for _, b in ipairs(vim.api.nvim_list_bufs()) do
-          local name = vim.api.nvim_buf_is_loaded(b) and path_of(b) or ""
-          if name ~= "" and uv.fs_realpath(name) == real then
-            return cb(table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n") .. "\n")
-          end
-        end
-        cb(nil)
+        local buf = loaded_buffer(real)
+        cb(buf and buffer_text(buf) or nil)
       end)
     end,
     resolve = function(from, links, cb)
@@ -195,6 +219,35 @@ local function new_app(template)
         badges.lookup(root, request, function(status)
           if S == s then cb(s.root_real == root and status or nil) end
         end)
+      end)
+    end,
+    task = function(request, cb)
+      local s = S
+      vim.schedule(function()
+        if not s or S ~= s then return end
+        local buf = task_buffer(s, request.path)
+        if not buf or not vim.api.nvim_buf_is_loaded(buf)
+          or vim.bo[buf].buftype ~= "" or not vim.bo[buf].modifiable or vim.bo[buf].readonly then
+          return cb(403, "document is not editable")
+        end
+        local row = request.line - 1
+        local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+        local col = line == request.source and task_column(line)
+        if not col then return cb(409, "task changed in Neovim; refresh the preview") end
+        local mark = line:sub(col + 1, col + 1)
+        if (mark ~= " ") ~= request.checked then
+          local replacement = request.checked and "x" or " "
+          if not pcall(vim.api.nvim_buf_set_text, buf, row, col, row, col + 1, { replacement }) then
+            return cb(403, "document is not editable")
+          end
+        end
+        if buf == s.buf then
+          publish_doc(buf)
+          cb(200)
+        else
+          vim.bo[buf].buflisted = true
+          cb(200, buffer_text(buf))
+        end
       end)
     end,
     copy = function(text)

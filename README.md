@@ -135,12 +135,15 @@ On stop, every connected page receives a `close` event; it shows "Preview stoppe
   The button at the right end of the line opens a table of all fields.
 - GitHub-flavoured Markdown: emoji shortcodes such as `:smile:`, tables, task lists, strikethrough, autolinks, footnotes, GitHub-style heading ids,
   and alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.
+- **Task lists**: click or press Space on a checkbox to check or uncheck it in the document's Neovim buffer.
+  Linked documents are loaded into a buffer without changing the current window. Save in Neovim to write the change to disk.
 - **Links**: Markdown headings show a link icon on hover or keyboard focus. Clicking it adds `#anchor` to the URL
   and scrolls to the heading. Relative Markdown links (also in raw HTML) open in the page; other local files open
   in a new browser tab and images show inline; `http`, `https` and `mailto` go to `vim.ui.open`.
   `/path` is relative to the root, as on GitHub. Links outside the root are marked.
-- **Actions badges**: if a workflow badge image fails to load, the preview can render its status via `gh` for the
-  checked-out GitHub repository. Sign in with `gh auth login --hostname HOST` for private repos. Reopen the preview to refresh badge statuses.
+- **Actions badges**: clicking a badge opens its workflow in GitHub unless the Markdown already links it elsewhere.
+  If a badge image fails to load, the preview can render its status via `gh` for the checked-out GitHub repository.
+  Sign in with `gh auth login --hostname HOST` for private repos. Reopen the preview to refresh badge statuses.
 - **Themes**: `auto` follows `prefers-color-scheme`; mermaid follows the theme.
 - If the connection drops the header says "Reconnecting..." and the page gets the current document again on
   reconnect.
@@ -239,6 +242,7 @@ Every path starts with `/TOKEN/`.
 | `POST /api/outline` | `{layout, open}` (`landscape` or `portrait`, boolean) → save outline visibility |
 | `POST /api/badge` | `{url, branch?, event?}` → workflow status for a badge in the checked-out GitHub repository |
 | `POST /api/copy` | `{text}` → Neovim's `+` register |
+| `POST /api/task` | `{path, line, source, checked}` → verify the source line and edit its task marker in Neovim |
 | `POST /api/open` | `{url}` → `vim.ui.open` |
 | `POST /api/edit` | `{path}` → `:edit` in the current window |
 | `GET /files/REL` | a file under the root, after a real-path check |

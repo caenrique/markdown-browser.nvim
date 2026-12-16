@@ -149,6 +149,7 @@ main img { max-width:100%; }
 /* task lists, wikilinks, link candidates */
 li.task { list-style:none; }
 li.task input { margin:0 .2em .25em -1.4em; vertical-align:middle; }
+li.task input[data-task-line] { cursor:pointer; }
 li.task:dir(rtl) input { margin:0 -1.4em .25em .2em; }
 .wikilink { text-decoration:none; border-bottom:1px dashed var(--accent); }
 .wikilink.pending { opacity:.55; }

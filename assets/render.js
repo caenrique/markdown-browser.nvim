@@ -80,18 +80,21 @@
     }
   });
 
-  // "- [ ] item" / "- [x] item" (any list marker) become disabled checkboxes.
+  // "- [ ] item" / "- [x] item" (any list marker) become source-mapped checkboxes.
   md.core.ruler.push('task_lists', (state) => {
     const t = state.tokens;
     for (let i = 0; i + 2 < t.length; i++) {
       if (t[i].type !== 'list_item_open' || t[i + 2].type !== 'inline') continue;
-      const first = t[i + 2].children[0];
+      const inline = t[i + 2];
+      const first = inline.children[0];
       const m = first?.type === 'text' && /^\[([ xX])\]\s+/.exec(first.content);
       if (!m) continue;
+      if (!inline.map || !/^\[[ xX]\]\s+/.test(inline.content)) continue;
       first.content = first.content.slice(m[0].length);
       const box = new state.Token('html_inline', '', 0);
-      box.content = `<input type="checkbox" disabled${m[1] === ' ' ? '' : ' checked'}> `;
-      t[i + 2].children.unshift(box);
+      box.content = `<input type="checkbox" data-task-line="${inline.map[0] + 1}"`
+        + ` aria-label="${esc(inline.content.slice(m[0].length).trim())}"${m[1] === ' ' ? '' : ' checked'}> `;
+      inline.children.unshift(box);
       t[i].attrJoin('class', 'task');
     }
   });
