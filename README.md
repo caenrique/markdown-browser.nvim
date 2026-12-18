@@ -25,7 +25,7 @@ The preview supports Vim-style navigation: `j`/`k`, `Ctrl-d`/`Ctrl-u`, `gg`/`G`,
 ## Tests
 
 Run `nvim --headless -u NONE -l tests/run.lua` locally. The [CI workflow](.github/workflows/tests.yml) also runs
-the Chromium tests.
+browser tests in Chromium and checks Vim navigation in Firefox.
 
 ## License
 

@@ -26,9 +26,9 @@ jobs:
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
       - name: Run Neovim tests
         run: nvim --headless -u NONE -l tests/run.lua
-      - name: Run Chromium tests
+      - name: Run browser tests
         run: |
           pw="$RUNNER_TEMP/playwright"
           npm install --prefix "$pw" --no-audit --no-fund playwright@1.66.0
-          "$pw/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+          "$pw/node_modules/.bin/playwright" install --with-deps chromium firefox --only-shell
           NODE_PATH="$pw/node_modules" node --test tests/browser_spec.cjs

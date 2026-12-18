@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 const { test } = require('node:test');
 const { promisify } = require('node:util');
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
 
 const exec = promisify(execFile);
 const quote = JSON.stringify;
@@ -259,7 +259,7 @@ test('outline keeps the current group heading visible and scrolls independently'
   assert.equal(await top.evaluate((el) => el === document.activeElement), true);
 });
 
-test('Vim keys navigate the preview and find rendered text', { timeout: 15_000 }, async (t) => {
+async function checkVimKeys(t, browserType) {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'mb-keys-')));
   const path = join(dir, 'keys.md');
   const spacer = '\n\n' + 'Paragraph.\n\n'.repeat(18);
@@ -280,7 +280,7 @@ test('Vim keys navigate the preview and find rendered text', { timeout: 15_000 }
     }
   });
   const [url] = await once(createInterface({ input: nvim.stdout }), 'line', { signal: AbortSignal.timeout(5000) });
-  browser = await chromium.launch();
+  browser = await browserType.launch();
   const page = await browser.newPage({ viewport: { width: 900, height: 480 } });
   page.setDefaultTimeout(4000);
   await page.goto(url);
@@ -345,4 +345,9 @@ test('Vim keys navigate the preview and find rendered text', { timeout: 15_000 }
   assert.equal(await find.inputValue(), '');
   await press('Escape');
   await find.waitFor({ state: 'hidden' });
-});
+}
+
+for (const browserType of [chromium, firefox]) {
+  test(`Vim keys navigate the preview and find rendered text (${browserType.name()})`,
+    { timeout: 15_000 }, (t) => checkVimKeys(t, browserType));
+}

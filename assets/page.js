@@ -734,8 +734,8 @@
   let prefix = '';
 
   function jumpMatch(backwards = false) {
-    // shortcut: window.find searches the whole page; use scoped matching if preview controls get in the way.
-    if (!query || !window.find?.(query, false, backwards, true)) return false;
+    // Gecko skips wrapping within the current page unless frame search is enabled.
+    if (!query || !window.find?.(query, false, backwards, true, false, true)) return false;
     lastSection = null;
     return true;
   }
