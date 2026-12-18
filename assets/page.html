@@ -45,10 +45,12 @@
   <div class="outline-links"></div>
 </nav>
 </div>
-<form id="preview-find" role="search" aria-label="Find in preview" hidden>
-  <input type="search" aria-label="Find in preview" placeholder="Find in preview" autocomplete="off">
-  <span role="status"></span>
-</form>
+<div id="preview-find" role="search" aria-label="Find in preview" hidden>
+  <form hidden>
+    <input type="search" aria-label="Find in preview" placeholder="Find in preview" autocomplete="off">
+  </form>
+  <span role="status" aria-label="Search matches"></span>
+</div>
 <button id="top-btn" type="button" aria-label="Go to top" data-tooltip hidden>
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M8 13V3m-4 4 4-4 4 4"/>

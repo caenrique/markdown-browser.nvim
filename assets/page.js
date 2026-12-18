@@ -727,9 +727,10 @@
 
   // ---- keyboard navigation -----------------------------------------------------------------------------------
 
-  const findForm = $('preview-find');
+  const findPanel = $('preview-find');
+  const findForm = findPanel.querySelector('form');
   const findInput = findForm.querySelector('input');
-  const findStatus = findForm.querySelector('[role="status"]');
+  const findStatus = findPanel.querySelector('[role="status"]');
   let query = '';
   let matches = [];
   let matchIndex = -1;
@@ -780,6 +781,7 @@
 
   function showMatch(index, reveal) {
     matchIndex = index;
+    findStatus.textContent = query ? `${index + 1}/${matches.length}` : '';
     const range = matches[index];
     if (CSS.highlights) {
       if (range) {
@@ -799,7 +801,6 @@
 
   function refreshFind(reveal = false) {
     matches = query ? findRanges() : [];
-    findStatus.textContent = query ? `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}` : '';
     if (CSS.highlights) {
       if (matches.length) {
         const all = new Highlight();
@@ -821,6 +822,7 @@
   function closeFind() {
     findInput.blur();
     findForm.hidden = true;
+    findPanel.hidden = !query;
   }
 
   findInput.addEventListener('input', () => {
@@ -865,7 +867,7 @@
         case 'n': jumpMatch(1); break;
         case 'N': jumpMatch(-1); break;
         case '/':
-          findForm.hidden = false;
+          findPanel.hidden = findForm.hidden = false;
           findFrom = scrollY;
           findInput.value = query;
           findInput.focus({ preventScroll: true });

@@ -50,8 +50,9 @@ With the preview focused:
     Ctrl-d / Ctrl-u   Scroll down / up half a viewport.
     gg / G            Go to the top / bottom of the document.
     ]] / [[           Jump to the next / previous Markdown heading.
-    /                 Highlight and count matches as you type. Enter closes
-                      the search box; Esc clears the search and closes it.
+    /                 Highlight matches as you type. The counter shows the
+                      current match and total (e.g. 3/10). Enter hides the
+                      input but keeps the counter. Esc clears the search.
     n / N             Jump to the next / previous match, wrapping at the ends.
 
 Search is case-insensitive and covers visible text in the note. Highlights
