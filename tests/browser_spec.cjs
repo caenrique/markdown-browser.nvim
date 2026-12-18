@@ -295,6 +295,7 @@ test('Vim keys navigate the preview and find rendered text', { timeout: 15_000 }
   const matchVisible = async (text) => {
     const { y, height } = await page.getByText(text, { exact: true }).boundingBox();
     assert.ok(y >= 0 && y + height <= 480, `${text} is outside the viewport (y=${y})`);
+    assert.equal(await page.evaluate(() => getSelection().toString()), text.replace(/ here\.$/, ''));
   };
 
   await press('j');
@@ -337,6 +338,11 @@ test('Vim keys navigate the preview and find rendered text', { timeout: 15_000 }
   await matchVisible('Find needle here.');
   await press('N');
   await matchVisible('FIND NEEDLE here.');
-  await press('/', 'Escape');
+  await press('Escape', 'n', 'N');
+  assert.equal(await page.evaluate(() => getSelection().toString()), '');
+  await press('/');
+  await find.waitFor();
+  assert.equal(await find.inputValue(), '');
+  await press('Escape');
   await find.waitFor({ state: 'hidden' });
 });

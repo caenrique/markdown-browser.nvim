@@ -51,8 +51,12 @@ With the preview focused:
     gg / G            Go to the top / bottom of the document.
     ]] / [[           Jump to the next / previous Markdown heading.
     /                 Find text (case-insensitive). Enter finds a match;
-                      Esc closes the search box.
+                      Esc clears the search and closes the search box.
     n / N             Jump to the next / previous match, wrapping at the ends.
+
+Search uses the browser's `window.find()` API. Matches can include visible
+preview controls such as the outline. If the API is unavailable, use your
+browser's Find command.
 
 ===============================================================================
 CONFIGURATION                                         *markdown-browser-config*
