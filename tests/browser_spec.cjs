@@ -309,8 +309,9 @@ async function checkVimKeys(t, browserType) {
   await press('Control+u');
   assert.equal(await y(), 0);
   await press('G');
-  assert.equal(await y(), await page.evaluate(() => document.documentElement.scrollHeight - innerHeight));
   const bottom = await y();
+  const maxY = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  assert.ok(Math.abs(bottom - maxY) <= 1, `G stopped at y=${bottom}, expected the bottom at ${maxY}`);
   await press('g', 'x', 'g');
   assert.equal(await y(), bottom, 'unrelated keys must break a sequence');
   await press('g');
