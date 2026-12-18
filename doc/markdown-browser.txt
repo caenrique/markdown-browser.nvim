@@ -8,6 +8,7 @@ highlighting, and Mermaid diagrams. Task checkboxes edit the Neovim buffer;
 save the buffer normally to write those changes to disk.
 
     |markdown-browser-commands|    User commands
+    |markdown-browser-keys|        Preview navigation keys
     |markdown-browser-config|      Setup options
     |markdown-browser-openers|     Browser commands and custom openers
     |markdown-browser-wikilinks|   Custom wikilink resolution
@@ -39,6 +40,19 @@ COMMANDS                                            *markdown-browser-commands*
 
 In Lua, `require('markdown-browser')` exposes `open([opener])`, `follow([on])`,
 `url()` (prints and returns the URL), and `stop()`.
+
+===============================================================================
+NAVIGATION KEYS                                         *markdown-browser-keys*
+
+With the preview focused:
+
+    j / k             Scroll down / up one line.
+    Ctrl-d / Ctrl-u   Scroll down / up half a viewport.
+    gg / G            Go to the top / bottom of the document.
+    ]] / [[           Jump to the next / previous Markdown heading.
+    /                 Find text (case-insensitive). Enter finds a match;
+                      Esc closes the search box.
+    n / N             Jump to the next / previous match, wrapping at the ends.
 
 ===============================================================================
 CONFIGURATION                                         *markdown-browser-config*

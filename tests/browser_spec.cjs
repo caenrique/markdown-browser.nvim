@@ -258,3 +258,85 @@ test('outline keeps the current group heading visible and scrolls independently'
   assert.equal(new URL(page.url()).hash, '#standalone');
   assert.equal(await top.evaluate((el) => el === document.activeElement), true);
 });
+
+test('Vim keys navigate the preview and find rendered text', { timeout: 15_000 }, async (t) => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'mb-keys-')));
+  const path = join(dir, 'keys.md');
+  const spacer = '\n\n' + 'Paragraph.\n\n'.repeat(18);
+  await writeFile(path, ['# Navigation', '## First\n\nFind **needle** here.',
+    '#### Second\n\nFIND `NEEDLE` here.', '## Last'].join(spacer) + spacer);
+  const nvim = spawn('nvim', ['--headless', '-u', 'NONE', '-i', 'NONE',
+    '--cmd', `lua vim.opt.rtp:prepend(${quote(join(__dirname, '..'))})`, '--cmd', 'filetype on',
+    path, '-c', `lua local mb = require('markdown-browser'); mb.setup({
+      open = function(url) io.stdout:write(url .. '\\n'); io.stdout:flush() end
+    }); mb.open()`.replaceAll('\n', ' ')], { cwd: dir, env: { ...process.env, XDG_STATE_HOME: join(dir, 'state') }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const exited = once(nvim, 'exit');
+  let browser;
+  t.after(async () => {
+    try { await browser?.close(); } finally {
+      nvim.kill();
+      await exited;
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  const [url] = await once(createInterface({ input: nvim.stdout }), 'line', { signal: AbortSignal.timeout(5000) });
+  browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 900, height: 480 } });
+  page.setDefaultTimeout(4000);
+  await page.goto(url);
+  await page.getByRole('heading', { name: 'Last' }).waitFor();
+
+  const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
+  const y = () => page.evaluate(() => scrollY);
+  const atHeading = async (id) => {
+    const { y } = await page.locator(`#${id}`).boundingBox();
+    assert.ok(Math.abs(y - 16) <= 1, `${id} is at y=${y}`);
+  };
+  const matchVisible = async (text) => {
+    const { y, height } = await page.getByText(text, { exact: true }).boundingBox();
+    assert.ok(y >= 0 && y + height <= 480, `${text} is outside the viewport (y=${y})`);
+  };
+
+  await press('j');
+  assert.ok(await y() > 0);
+  await press('k');
+  assert.equal(await y(), 0);
+  await press('Control+d');
+  assert.equal(await y(), 240);
+  await press('Control+u');
+  assert.equal(await y(), 0);
+  await press('G');
+  assert.equal(await y(), await page.evaluate(() => document.documentElement.scrollHeight - innerHeight));
+  const bottom = await y();
+  await press('g', 'x', 'g');
+  assert.equal(await y(), bottom, 'unrelated keys must break a sequence');
+  await press('g');
+  assert.equal(await y(), 0);
+  await press(']', ']');
+  await atHeading('first');
+  await press(']', ']');
+  await atHeading('second');
+  await press('[', '[');
+  await atHeading('first');
+
+  const find = page.getByRole('searchbox', { name: 'Find in preview' });
+  await press('g', 'g', '/');
+  await find.waitFor();
+  await page.keyboard.type('jjgg');
+  assert.equal(await find.inputValue(), 'jjgg');
+  assert.equal(await y(), 0);
+  await press('Enter');
+  await page.getByText('No matches', { exact: true }).waitFor();
+  await find.fill('find needle');
+  await press('Enter');
+  await find.waitFor({ state: 'hidden' });
+  await matchVisible('Find needle here.');
+  await press('n');
+  await matchVisible('FIND NEEDLE here.');
+  await press('n');
+  await matchVisible('Find needle here.');
+  await press('N');
+  await matchVisible('FIND NEEDLE here.');
+  await press('/', 'Escape');
+  await find.waitFor({ state: 'hidden' });
+});

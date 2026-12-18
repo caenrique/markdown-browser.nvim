@@ -502,6 +502,7 @@
     heading.tabIndex = -1;
     titleEl.replaceChildren(heading);
     content.replaceChildren(tpl.content);
+    invalidateFind();
     if (taskLine) content.querySelector(`input[data-task-line="${CSS.escape(taskLine)}"]`)?.focus({ preventScroll: true });
     outlineLinks.innerHTML = r.nav;
     outlineBtn.hidden = !r.nav;
@@ -724,6 +725,150 @@
     titleEl.firstElementChild?.focus({ preventScroll: true });
   });
 
+  // ---- keyboard navigation -----------------------------------------------------------------------------------
+
+  const findForm = $('preview-find');
+  const findInput = findForm.querySelector('input');
+  const findStatus = findForm.querySelector('[role="status"]');
+  let query = '';
+  let matches = null;
+  let matchIndex = -1;
+  let lastSection;
+  let prefix = '';
+
+  function invalidateFind() {
+    matches = null;
+    matchIndex = -1;
+    CSS.highlights?.delete('preview-find');
+  }
+
+  function findRanges() {
+    const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'giu');
+    const ranges = [];
+    let text = '', nodes = [];
+    function flush() {
+      let start = 0, end = 0;
+      for (const match of text.matchAll(pattern)) {
+        const from = match.index, to = from + match[0].length;
+        while (nodes[start].offset + nodes[start].node.length <= from) start++;
+        end = Math.max(start, end);
+        while (nodes[end].offset + nodes[end].node.length < to) end++;
+        const range = new Range();
+        range.setStart(nodes[start].node, from - nodes[start].offset);
+        range.setEnd(nodes[end].node, to - nodes[end].offset);
+        if (range.getClientRects().length) ranges.push(range);
+      }
+      text = '';
+      nodes = [];
+    }
+    // Keep phrases split by inline formatting together, but don't join separate blocks.
+    function visit(el) {
+      if (el.matches('button, svg, .code-bar')) return;
+      const { display, visibility } = getComputedStyle(el);
+      if (display === 'none' || visibility !== 'visible') return;
+      const boundary = el.localName === 'br' || (!display.startsWith('inline') && display !== 'contents');
+      if (boundary) flush();
+      const children = el.matches('details:not([open])') ? [el.querySelector(':scope > summary')] : el.childNodes;
+      for (const child of children) {
+        if (child?.nodeType === Node.ELEMENT_NODE) visit(child);
+        else if (child?.nodeType === Node.TEXT_NODE && child.length) {
+          nodes.push({ node: child, offset: text.length });
+          text += child.data;
+        }
+      }
+      if (boundary) flush();
+    }
+    visit(titleEl);
+    visit(content);
+    return ranges;
+  }
+
+  function jumpMatch(direction) {
+    if (!query) return false;
+    matches ??= findRanges();
+    if (!matches.length) return false;
+    if (matchIndex < 0) {
+      const index = direction > 0
+        ? matches.findIndex((r) => r.getBoundingClientRect().bottom > 0)
+        : matches.findLastIndex((r) => r.getBoundingClientRect().top < 0);
+      matchIndex = index < 0 ? (direction > 0 ? 0 : matches.length - 1) : index;
+    } else {
+      matchIndex = (matchIndex + direction + matches.length) % matches.length;
+    }
+    const range = matches[matchIndex];
+    CSS.highlights?.set('preview-find', new Highlight(range));
+    const rect = range.getBoundingClientRect();
+    lastSection = null;
+    scrollBy(0, rect.top + rect.height / 2 - innerHeight / 2);
+    return true;
+  }
+
+  function closeFind() {
+    findInput.blur();
+    findForm.hidden = true;
+  }
+
+  findInput.addEventListener('input', () => { findStatus.textContent = ''; });
+  findForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    query = findInput.value.trim();
+    invalidateFind();
+    if (!query || jumpMatch(1)) closeFind();
+    else findStatus.textContent = 'No matches';
+  });
+
+  function jumpSection(direction) {
+    const headings = [...main.querySelectorAll('.document-title h1[id], .document-content :is(h1, h2, h3, h4, h5, h6)')]
+      .filter((h) => h.getClientRects().length);
+    // Near the bottom, multiple headings can be closer than one viewport.
+    const current = lastSection?.y === scrollY ? headings.indexOf(lastSection.heading) : -1;
+    const heading = current >= 0 ? headings[current + direction] : direction > 0
+      ? headings.find((h) => h.getBoundingClientRect().top > 17)
+      : headings.findLast((h) => h.getBoundingClientRect().top < 15);
+    if (!heading) return;
+    scrollBy(0, heading.getBoundingClientRect().top - 16);
+    lastSection = { heading, y: scrollY };
+  }
+
+  function navigationKey(e) {
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    const first = prefix;
+    prefix = '';
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || main.inert || metadataDialog.open
+      || e.target.isContentEditable || e.target.closest('input, textarea, select')) return;
+    if (e.ctrlKey) {
+      if (e.key !== 'd' && e.key !== 'u') return;
+      scrollBy(0, (e.key === 'd' ? 1 : -1) * innerHeight / 2);
+    } else {
+      switch (e.key) {
+        case 'j': scrollBy(0, 24); break;
+        case 'k': scrollBy(0, -24); break;
+        case 'G': lastSection = null; scrollTo(0, html.scrollHeight); break;
+        case 'n': jumpMatch(1); break;
+        case 'N': jumpMatch(-1); break;
+        case '/':
+          findForm.hidden = false;
+          findStatus.textContent = '';
+          findInput.value = query;
+          findInput.focus({ preventScroll: true });
+          findInput.select();
+          break;
+        case 'g':
+        case '[':
+        case ']':
+          if (e.repeat) return;
+          if (first !== e.key) prefix = e.key;
+          else if (e.key === 'g') { lastSection = null; scrollTo(0, 0); }
+          else jumpSection(e.key === ']' ? 1 : -1);
+          break;
+        default: return;
+      }
+    }
+    e.preventDefault();
+  }
+
+  document.addEventListener('pointerdown', () => { prefix = ''; });
+
   // ---- clicks -------------------------------------------------------------------------------------------------
 
   let candidates = null;
@@ -848,8 +993,16 @@
     if (overlay) {
       if (overlay.keys(e)) e.preventDefault();
     } else if (e.key === 'Escape') {
+      prefix = '';
+      if (!findForm.hidden && !metadataDialog.open && !main.inert) {
+        closeFind();
+        e.preventDefault();
+        return;
+      }
       closeCandidates();
       if (portrait.matches && !metadataDialog.open) changeOutline(false);
+    } else {
+      navigationKey(e);
     }
   });
 

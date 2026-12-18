@@ -29,6 +29,15 @@ html.stopped main > :not(#status) { opacity:.45; }
 :root[data-theme="light"] #theme-btn [data-icon="light"],
 :root[data-theme="auto"] #theme-btn [data-icon="auto"] { display:inline; }
 #top-btn:not([hidden]) { position:fixed; inset-block-end:16px; inset-inline-end:16px; z-index:2; display:grid; place-items:center; width:34px; height:34px; padding:0; }
+#preview-find:not([hidden]) {
+  position:fixed; inset-block-start:12px; inset-inline-end:12px; z-index:3;
+  display:grid; gap:4px; width:min(270px, calc(100% - 24px)); padding:8px;
+  color:var(--fg); background:var(--surface); border:1px solid var(--border); border-radius:8px;
+}
+#preview-find input { width:100%; padding:4px 8px; font:inherit; }
+#preview-find [role="status"] { color:var(--muted); font-size:13px; }
+#preview-find [role="status"]:empty { display:none; }
+::highlight(preview-find) { background:#ffc34d; color:#1f2328; }
 #button-tooltip {
   position:fixed; inset:auto; margin:0; border:0; border-radius:6px; padding:5px 8px;
   width:max-content; max-width:calc(100% - 16px); background:#24292f; color:#fff;

@@ -19,6 +19,9 @@ vim.pack.add({ "https://github.com/caenrique/markdown-browser.nvim" })
 Open a Markdown buffer and run `:MarkdownBrowser`. See `:help markdown-browser` or the
 [Neovim help file](doc/markdown-browser.txt) for commands, settings, and custom wikilink resolvers.
 
+The preview supports Vim-style navigation: `j`/`k`, `Ctrl-d`/`Ctrl-u`, `gg`/`G`,
+`]]`/`[[`, and `/` to find text (`n`/`N` to repeat).
+
 ## Tests
 
 Run `nvim --headless -u NONE -l tests/run.lua` locally. The [CI workflow](.github/workflows/tests.yml) also runs
