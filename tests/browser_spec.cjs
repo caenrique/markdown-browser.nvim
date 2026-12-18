@@ -264,7 +264,7 @@ async function checkVimKeys(t, browserType) {
   const path = join(dir, 'keys.md');
   const spacer = '\n\n' + 'Paragraph.\n\n'.repeat(18);
   await writeFile(path, ['# Navigation', '## First\n\nFind **needle** here.',
-    '#### Second\n\nFIND `NEEDLE` here.', '## Last'].join(spacer) + spacer);
+    '#### Second\n\nFIND `NEEDLE` there.', '## Last'].join(spacer) + spacer);
   const nvim = spawn('nvim', ['--headless', '-u', 'NONE', '-i', 'NONE',
     '--cmd', `lua vim.opt.rtp:prepend(${quote(join(__dirname, '..'))})`, '--cmd', 'filetype on',
     path, '-c', `lua local mb = require('markdown-browser'); mb.setup({
@@ -292,10 +292,12 @@ async function checkVimKeys(t, browserType) {
     const { y } = await page.locator(`#${id}`).boundingBox();
     assert.ok(Math.abs(y - 16) <= 1, `${id} is at y=${y}`);
   };
+  const highlighted = (name) => page.evaluate((name) =>
+    [...(CSS.highlights.get(name) || [])].map((range) => range.toString()), name);
   const matchVisible = async (text) => {
     const { y, height } = await page.getByText(text, { exact: true }).boundingBox();
     assert.ok(y >= 0 && y + height <= 480, `${text} is outside the viewport (y=${y})`);
-    assert.equal(await page.evaluate(() => getSelection().toString()), text.replace(/ here\.$/, ''));
+    assert.deepEqual(await highlighted('preview-find-current'), [text.replace(/ (?:here|there)\.$/, '')]);
   };
 
   await press('j');
@@ -326,20 +328,26 @@ async function checkVimKeys(t, browserType) {
   await page.keyboard.type('jjgg');
   assert.equal(await find.inputValue(), 'jjgg');
   assert.equal(await y(), 0);
-  await press('Enter');
-  await page.getByText('No matches', { exact: true }).waitFor();
+  await page.getByText('0 matches', { exact: true }).waitFor();
+  await find.fill('find needle here.');
+  await page.getByText('1 match', { exact: true }).waitFor();
+  assert.deepEqual(await highlighted('preview-find'), ['Find needle here.']);
   await find.fill('find needle');
+  await page.getByText('2 matches', { exact: true }).waitFor();
+  assert.deepEqual(await highlighted('preview-find'), ['Find needle', 'FIND NEEDLE']);
+  await matchVisible('Find needle here.');
   await press('Enter');
   await find.waitFor({ state: 'hidden' });
   await matchVisible('Find needle here.');
   await press('n');
-  await matchVisible('FIND NEEDLE here.');
+  await matchVisible('FIND NEEDLE there.');
   await press('n');
   await matchVisible('Find needle here.');
   await press('N');
-  await matchVisible('FIND NEEDLE here.');
+  await matchVisible('FIND NEEDLE there.');
   await press('Escape', 'n', 'N');
-  assert.equal(await page.evaluate(() => getSelection().toString()), '');
+  assert.deepEqual(await highlighted('preview-find'), []);
+  assert.deepEqual(await highlighted('preview-find-current'), []);
   await press('/');
   await find.waitFor();
   assert.equal(await find.inputValue(), '');

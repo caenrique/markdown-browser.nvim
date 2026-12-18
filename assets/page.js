@@ -522,6 +522,7 @@
     }
     if (hash) scrollToId(hash);
     else scrollTo(0, keepScroll ? y : 0);
+    if (query) refreshFind();
     const timing = { path: doc.path, recvAt, domMs: performance.now() - t0 };
     window.__timings.push(timing);
     drawFigures().then(() => { timing.diagramsMs = performance.now() - t0; });
@@ -730,14 +731,91 @@
   const findInput = findForm.querySelector('input');
   const findStatus = findForm.querySelector('[role="status"]');
   let query = '';
+  let matches = [];
+  let matchIndex = -1;
+  let findFrom = 0;
   let lastSection;
   let prefix = '';
 
-  function jumpMatch(backwards = false) {
-    // Gecko skips wrapping within the current page unless frame search is enabled.
-    if (!query || !window.find?.(query, false, backwards, true, false, true)) return false;
-    lastSection = null;
-    return true;
+  function findRanges() {
+    const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'giu');
+    const ranges = [];
+    let text = '', nodes = [];
+    function flush() {
+      let start = 0, end = 0;
+      for (const match of text.matchAll(pattern)) {
+        const from = match.index, to = from + match[0].length;
+        while (nodes[start].offset + nodes[start].node.length <= from) start++;
+        end = Math.max(start, end);
+        while (nodes[end].offset + nodes[end].node.length < to) end++;
+        const range = new Range();
+        range.setStart(nodes[start].node, from - nodes[start].offset);
+        range.setEnd(nodes[end].node, to - nodes[end].offset);
+        ranges.push(range);
+      }
+      text = '';
+      nodes = [];
+    }
+    // Keep phrases split by inline formatting together, but don't join separate blocks.
+    function visit(el) {
+      if (el.matches('button, svg, .code-bar')) return;
+      const { display, visibility } = getComputedStyle(el);
+      if (display === 'none' || visibility !== 'visible') return;
+      const boundary = el.localName === 'br' || (!display.startsWith('inline') && display !== 'contents');
+      if (boundary) flush();
+      const children = el.matches('details:not([open])') ? [el.querySelector(':scope > summary')] : el.childNodes;
+      for (const child of children) {
+        if (child?.nodeType === Node.ELEMENT_NODE) visit(child);
+        else if (child?.nodeType === Node.TEXT_NODE && child.length) {
+          nodes.push({ node: child, offset: text.length });
+          text += child.data;
+        }
+      }
+      if (boundary) flush();
+    }
+    visit(titleEl);
+    visit(content);
+    return ranges;
+  }
+
+  function showMatch(index, reveal) {
+    matchIndex = index;
+    const range = matches[index];
+    if (CSS.highlights) {
+      if (range) {
+        const active = new Highlight(range);
+        active.priority = 1;
+        CSS.highlights.set('preview-find-current', active);
+      } else {
+        CSS.highlights.delete('preview-find-current');
+      }
+    }
+    if (range && reveal) {
+      const rect = range.getBoundingClientRect();
+      lastSection = null;
+      scrollBy(0, rect.top + rect.height / 2 - innerHeight / 2);
+    }
+  }
+
+  function refreshFind(reveal = false) {
+    matches = query ? findRanges() : [];
+    findStatus.textContent = query ? `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}` : '';
+    if (CSS.highlights) {
+      if (matches.length) {
+        const all = new Highlight();
+        for (const range of matches) all.add(range);
+        CSS.highlights.set('preview-find', all);
+      } else {
+        CSS.highlights.delete('preview-find');
+      }
+    }
+    const offset = reveal ? findFrom - scrollY : 0;
+    const first = matches.findIndex((r) => r.getBoundingClientRect().bottom > offset);
+    showMatch(matches.length ? Math.max(0, first) : -1, reveal);
+  }
+
+  function jumpMatch(direction) {
+    if (matches.length) showMatch((matchIndex + direction + matches.length) % matches.length, true);
   }
 
   function closeFind() {
@@ -745,16 +823,17 @@
     findForm.hidden = true;
   }
 
-  findInput.addEventListener('input', () => { findStatus.textContent = ''; });
+  findInput.addEventListener('input', () => {
+    query = findInput.value.trim();
+    refreshFind(true);
+  });
   findForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    query = findInput.value.trim();
-    closeFind();
-    if (!query || jumpMatch()) return;
-    findForm.hidden = false;
-    findStatus.textContent = window.find ? 'No matches' : 'Use your browser’s Find command';
-    findInput.focus({ preventScroll: true });
+    if (!query || matches.length) closeFind();
   });
+  content.addEventListener('toggle', (e) => {
+    if (query && e.target.matches('details')) refreshFind();
+  }, true);
 
   function jumpSection(direction) {
     const headings = [...main.querySelectorAll('.document-title h1[id], .document-content :is(h1, h2, h3, h4, h5, h6)')]
@@ -783,11 +862,11 @@
         case 'j': scrollBy(0, 24); break;
         case 'k': scrollBy(0, -24); break;
         case 'G': lastSection = null; scrollTo(0, html.scrollHeight); break;
-        case 'n': jumpMatch(); break;
-        case 'N': jumpMatch(true); break;
+        case 'n': jumpMatch(1); break;
+        case 'N': jumpMatch(-1); break;
         case '/':
           findForm.hidden = false;
-          findStatus.textContent = '';
+          findFrom = scrollY;
           findInput.value = query;
           findInput.focus({ preventScroll: true });
           findInput.select();
@@ -934,8 +1013,8 @@
     } else if (e.key === 'Escape') {
       prefix = '';
       if ((query || !findForm.hidden) && !metadataDialog.open && !main.inert) {
-        if (query) window.getSelection()?.removeAllRanges();
         query = '';
+        refreshFind();
         closeFind();
         e.preventDefault();
         return;

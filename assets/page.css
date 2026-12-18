@@ -37,6 +37,8 @@ html.stopped main > :not(#status) { opacity:.45; }
 #preview-find input { width:100%; padding:4px 8px; font:inherit; }
 #preview-find [role="status"] { color:var(--muted); font-size:13px; }
 #preview-find [role="status"]:empty { display:none; }
+::highlight(preview-find) { background-color:#ffe08a; color:#1f2328; }
+::highlight(preview-find-current) { background-color:#ffb653; color:#1f2328; }
 #button-tooltip {
   position:fixed; inset:auto; margin:0; border:0; border-radius:6px; padding:5px 8px;
   width:max-content; max-width:calc(100% - 16px); background:#24292f; color:#fff;
